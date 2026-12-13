@@ -11,6 +11,7 @@ import {
   Platform,
 } from "react-native";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
@@ -31,8 +32,8 @@ export default function ContrasenaScreen() {
     if (!actual || !nueva || !confirmar) {
       return Alert.alert("Faltan datos", "Llena los tres campos");
     }
-    if (nueva.length < 6) {
-      return Alert.alert("Contraseña muy corta", "La nueva contraseña debe tener al menos 6 caracteres");
+    if (nueva.length < 8) {
+      return Alert.alert("Contraseña muy corta", "La nueva contraseña debe tener al menos 8 caracteres");
     }
     if (nueva !== confirmar) {
       return Alert.alert("No coinciden", "La nueva contraseña y la confirmación no son iguales");
@@ -40,7 +41,9 @@ export default function ContrasenaScreen() {
 
     setGuardando(true);
     try {
-      await api("/api/perfil/password", { method: "PUT", body: { actual, nueva } });
+      // Cambiar la contraseña cierra todas las sesiones; el backend devuelve una nueva para este celular
+      const respuesta = await api<{ token?: string }>("/api/perfil/password", { method: "PUT", body: { actual, nueva } });
+      if (respuesta.token) await SecureStore.setItemAsync("userToken", respuesta.token);
       Alert.alert("Contraseña actualizada", undefined, [{ text: "OK", onPress: () => router.back() }]);
     } catch (error) {
       Alert.alert("Error", error instanceof Error ? error.message : "No se pudo cambiar la contraseña");
@@ -66,7 +69,7 @@ export default function ContrasenaScreen() {
 
           <Text style={styles.label}>Nueva contraseña</Text>
           <TextInput style={styles.input} value={nueva} onChangeText={setNueva} secureTextEntry autoCapitalize="none" />
-          <Text style={styles.ayuda}>Mínimo 6 caracteres.</Text>
+          <Text style={styles.ayuda}>Mínimo 8 caracteres.</Text>
 
           <Text style={styles.label}>Confirmar nueva contraseña</Text>
           <TextInput

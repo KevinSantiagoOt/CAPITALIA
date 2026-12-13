@@ -272,7 +272,9 @@ export default function DetalleDeudorScreen() {
                 </View>
               </View>
               <Text style={styles.detalle}>
-                Interés {item.tasaInteres}% · {formatearMonto(String(interesMensual))} al mes
+                {Number(item.tasaInteres) === 0
+                  ? "Préstamo sin interés"
+                  : `Interés ${item.tasaInteres}% · ${formatearMonto(String(interesMensual))} al mes`}
               </Text>
               <Text style={styles.fechas}>
                 Desde {formatearFecha(item.fechaInicio)}

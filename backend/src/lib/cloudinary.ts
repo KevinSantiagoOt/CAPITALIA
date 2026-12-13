@@ -29,24 +29,18 @@ export const subirArchivo = (buffer: Buffer, publicId: string, tipo: TipoDocumen
         stream.end(buffer)
     })
 
-// ENLACE FIRMADO PARA VER EL ARCHIVO (o una miniatura, si es foto)
-//  - Fotos: enlace firmado normal
-//  - PDF: Cloudinary bloquea la entrega de PDF por enlace en cuentas gratis ("deny or ACL failure"),
-//    así que se usa un enlace de descarga por API, que además caduca en 1 hora
+// ENLACE PARA VER EL ARCHIVO, QUE CADUCA EN 1 HORA
+// Es un enlace de descarga por API: si se comparte por error, deja de servir a la hora
+// (un enlace firmado normal serviría para siempre). La app los pide de nuevo cada vez que
+// abre el préstamo. También evita el bloqueo de la cuenta gratis a los PDF ("deny or ACL failure").
+// Este tipo de enlace no aplica recortes, así que la miniatura de una foto es la foto completa
+// (el celular la achica); para un PDF la app muestra un ícono
 export const urlFirmada = (publicId: string, tipo: TipoDocumento, miniatura = false) => {
-    if (tipo === "pdf") {
-        if (miniatura) return null // la app muestra un ícono de PDF
-        return cloudinary.utils.private_download_url(`${publicId}.pdf`, "", {
-            resource_type: "raw",
-            type: "authenticated",
-            expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
-        })
-    }
-    return cloudinary.url(publicId, {
-        resource_type: "image",
+    if (tipo === "pdf" && miniatura) return null
+    return cloudinary.utils.private_download_url(tipo === "pdf" ? `${publicId}.pdf` : publicId, "", {
+        resource_type: resourceType(tipo),
         type: "authenticated",
-        sign_url: true,
-        ...(miniatura ? { transformation: [{ width: 300, height: 300, crop: "fill" }] } : {}),
+        expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
     })
 }
 

@@ -2,6 +2,7 @@ import { Request, Response } from "express"
 import bcrypt from "bcryptjs"
 import { Prisma } from "@prisma/client"
 import prisma from "../lib/prisma"
+import { firmarToken } from "../lib/token"
 
 // VER MI PERFIL (nunca devuelve la contraseña)
 export const getProfile = async (req: Request, res: Response) => {
@@ -54,8 +55,8 @@ export const changePassword = async (req: Request, res: Response) => {
         const usuarioId = res.locals.usuarioId as string
         const { actual, nueva } = req.body
 
-        if (typeof nueva !== "string" || nueva.length < 6) {
-            return res.status(400).json({ message: "La nueva contraseña debe tener al menos 6 caracteres" })
+        if (typeof nueva !== "string" || nueva.length < 8) {
+            return res.status(400).json({ message: "La nueva contraseña debe tener al menos 8 caracteres" })
         }
 
         const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } })
@@ -70,9 +71,12 @@ export const changePassword = async (req: Request, res: Response) => {
         }
 
         const hashed = await bcrypt.hash(nueva, 10)
-        await prisma.usuario.update({ where: { id: usuarioId }, data: { password: hashed } })
-        res.json({ message: "Contraseña actualizada" })
+        const actualizado = await prisma.usuario.update({ where: { id: usuarioId }, data: { password: hashed } })
+        // Cambiar la contraseña cierra todas las sesiones (ver lib/token.ts), incluida esta:
+        // se devuelve un token nuevo para que este celular siga dentro
+        res.json({ message: "Contraseña actualizada", token: firmarToken(actualizado) })
     } catch (error) {
+        console.error(error)
         res.status(500).json({ error: "Error en el servidor" })
     }
 }

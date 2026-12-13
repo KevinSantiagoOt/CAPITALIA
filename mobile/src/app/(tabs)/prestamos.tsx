@@ -110,11 +110,15 @@ export default function PrestamosScreen() {
     const activo = item.estado === "activo";
     const vencidas = contarCuotasVencidas(item.cuotas);
     const interesMensual = (Number(item.montoCapital) * Number(item.tasaInteres)) / 100;
+    const sinInteres = Number(item.tasaInteres) === 0;
 
     const plazo = estadoPlazo(item);
 
-    // Etiqueta: cerrado (gris), plazo vencido o que termina hoy (rojo), con cuotas vencidas (rojo) o al día (verde)
-    let etiqueta = { texto: "Al día", fondo: styles.badgeAlDia, color: styles.badgeTextAlDia };
+    // Etiqueta: cerrado (gris), plazo vencido o que termina hoy (rojo), con cuotas vencidas (rojo),
+    // sin interés (azul) o al día (verde)
+    let etiqueta = sinInteres
+      ? { texto: "Sin interés", fondo: styles.badgeSinInteres, color: styles.badgeTextSinInteres }
+      : { texto: "Al día", fondo: styles.badgeAlDia, color: styles.badgeTextAlDia };
     if (!activo) {
       const estado = item.estado.charAt(0).toUpperCase() + item.estado.slice(1); // "pagado" -> "Pagado"
       etiqueta = { texto: estado, fondo: styles.badgeCerrado, color: styles.badgeTextCerrado };
@@ -152,6 +156,8 @@ export default function PrestamosScreen() {
             Capital devuelto el {formatearFecha(item.capitalDevuelto)}
             {activo ? " · debe cuotas pendientes" : ""}
           </Text>
+        ) : sinInteres ? (
+          <Text style={styles.detalle}>Préstamo sin interés</Text>
         ) : (
           <Text style={styles.detalle}>
             Interés {item.tasaInteres}% · {formatearMonto(interesMensual)} al mes
@@ -255,6 +261,8 @@ const crearEstilos = (c: Colores) =>
     badgeText: { fontSize: 12, fontWeight: "600" },
     badgeAlDia: { backgroundColor: c.exitoSuave },
     badgeTextAlDia: { color: c.exito },
+    badgeSinInteres: { backgroundColor: c.primarioSuave },
+    badgeTextSinInteres: { color: c.primario },
     badgeVencida: { backgroundColor: c.peligroSuave },
     badgeTextVencida: { color: c.peligro },
     badgeCerrado: { backgroundColor: c.neutroSuave },

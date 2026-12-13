@@ -2,42 +2,6 @@ import { Request, Response } from "express"
 import prisma from "../lib/prisma"
 import { syncInstallments, actualizarEstadoPorCuotas } from "../services/installmentService"
 
-// CREAR LA CUOTA
-export const createInstallment = async (req: Request, res: Response) => {
-    try{
-        const usuarioId = res.locals.usuarioId as string
-        const {montoInteres, fechaVencimiento, prestamoId} = req.body
-
-        // El préstamo tiene que ser del mismo prestamista
-        const prestamo = await prisma.prestamo.findFirst({ where: { id: prestamoId, usuarioId } })
-        if (!prestamo) {
-            return res.status(404).json({ message: "Préstamo no encontrado" })
-        }
-
-        const newInstallment = await prisma.cuota.create({
-        data: {montoInteres, fechaVencimiento, prestamoId}
-    })
-    res.status(201).json({message: "Cuota ingresada", id: newInstallment.id})
-    }catch(error) {
-        res.status(500).json({ error: String(error) })
-    }
-}
-
-// FILTRAR TODAS LAS CUOTAS DE UN PRESTAMO
-export const getInstallmentsByLoanId = async (req: Request, res: Response) => {
-    try {
-        const usuarioId = res.locals.usuarioId as string
-        const prestamoId = req.params.prestamoId as string
-
-        const installments = await prisma.cuota.findMany({
-            where: { prestamoId, prestamo: { usuarioId } }
-        })
-        res.json(installments)
-    } catch(error) {
-        res.status(500).json({ error: String(error) })
-    }
-}
-
 // ACTUALIZAR CUOTA
 export const updateInstallment = async (req: Request, res: Response) => {
     try{
@@ -50,6 +14,9 @@ export const updateInstallment = async (req: Request, res: Response) => {
         const existe = await prisma.cuota.findFirst({ where: { id: idStrg, prestamo: { usuarioId } } })
         if (!existe) {
             return res.status(404).json({ message: "No se encontro la cuota" })
+        }
+        if (typeof pagado !== "boolean") {
+            return res.status(400).json({ message: "Falta indicar si la cuota está pagada" })
         }
 
         // La app envía el día del pago como "AAAA-MM-DD" (puede ser anterior a hoy si lo anotó después).
@@ -92,57 +59,6 @@ export const updateInstallment = async (req: Request, res: Response) => {
     }
 }
 
-// ELIMINAR CUOTA
-export const deleteInstallment = async (req: Request, res: Response) => {
-    try {
-        const usuarioId = res.locals.usuarioId as string
-        const {id} = req.params
-        const idStrg = String(id)
-
-        const existe = await prisma.cuota.findFirst({ where: { id: idStrg, prestamo: { usuarioId } } })
-        if (!existe) {
-            return res.status(404).json({ message: "No se encontro la cuota" })
-        }
-
-        await prisma.cuota.delete({
-            where: { id: idStrg }
-        })
-        res.json({ message: "Cuota eliminada" })
-    } catch(error) {
-        res.status(404).json({ message: "No se encontro la cuota" })
-    }
-}
-
-// VER CUOTAS PAGADAS DE UN PRESTAMO
-export const getInstallmentsPaid = async (req: Request, res: Response) => {
-    try {
-        const usuarioId = res.locals.usuarioId as string
-        const prestamoId = req.params.prestamoId as string
-
-        const installments = await prisma.cuota.findMany({
-            where: { prestamoId, pagado: true, prestamo: { usuarioId } }
-        })
-        res.json(installments)
-    } catch(error) {
-        res.status(500).json({ error: String(error) })
-    }
-}
-
-// VER CUOTAS SIN PAGAR DE UN PRESTAMO
-export const getInstallmentsNotPaid = async (req: Request, res: Response) => {
-    try {
-        const usuarioId = res.locals.usuarioId as string
-        const prestamoId = req.params.prestamoId as string
-
-        const installments = await prisma.cuota.findMany({
-            where: { prestamoId, pagado: false, prestamo: { usuarioId } }
-        })
-        res.json(installments)
-    } catch(error) {
-        res.status(500).json({ error: String(error) })
-    }
-}
-
 // VER CUOTAS QUE VENCEN EN EL ACTUAL MES
 // El :usuarioId de la URL se ignora; se usa el del token
 export const getInstallmentsDueThisMonth = async (req: Request, res: Response) => {
@@ -173,7 +89,8 @@ export const getInstallmentsDueThisMonth = async (req: Request, res: Response) =
         })
         res.json(cuotas)
     } catch(error) {
-        res.status(500).json({ error: String(error) })
+        console.error(error)
+        res.status(500).json({ message: "Error en el servidor" })
     }
 }
 
@@ -202,7 +119,8 @@ export const getCollectedThisMonth = async (req: Request, res: Response) => {
             totalCuotas: esperado._count,
         })
     } catch (error) {
-        res.status(500).json({ error: String(error) })
+        console.error(error)
+        res.status(500).json({ message: "Error en el servidor" })
     }
 }
 
@@ -234,7 +152,7 @@ export const getInstallmentsVencidas = async (req: Request, res: Response) => {
         })
         res.json(cuotas)
     } catch(error) {
-        res.status(500).json({ error: String(error) })
+        console.error(error)
+        res.status(500).json({ message: "Error en el servidor" })
     }
 }
-//fecha de hoy >>> fecha vencimiento cuota

@@ -48,6 +48,7 @@ type PrestamoActivo = {
   id: string;
   montoCapital: string;
   tasaInteres: string;
+  fechaInicio: string;
   estado: string;
   fechaFinPlazo: string | null;
   capitalDevuelto: string | null;

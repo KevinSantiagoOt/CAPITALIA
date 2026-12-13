@@ -4,25 +4,55 @@ import prisma from "../lib/prisma"
 import { syncInstallments, actualizarEstadoPorCuotas, sumarMeses } from "../services/installmentService"
 import { conEnlaces, borrarArchivosDePrestamos } from "./documentController"
 
+// VALIDA MONTO, TASA Y FECHAS DE UN PRESTAMO (al crear y al editar)
+// Los topes evitan que un dato absurdo rompa el servidor: con una fecha fin en el año 9999
+// la sincronización intentaría crear ~96.000 cuotas
+const MONTO_MAXIMO = 9_999_999_999 // cabe en la columna (12 dígitos con 2 decimales)
+const TASA_MAXIMA = 100 // % mensual
+const ANIOS_ATRAS = 20 // un préstamo puede haber empezado hasta hace 20 años
+const ANIOS_PLAZO = 10 // y durar hasta 10 años
+
+const validarPrestamo = (body: Record<string, unknown>) => {
+    const monto = Number(body.montoCapital)
+    const tasa = Number(body.tasaInteres)
+    if (!(monto > 0)) return { error: "El monto debe ser mayor a cero" }
+    // Tasa 0 = préstamo sin interés (a personas de confianza): no genera cuotas
+    if (body.tasaInteres === undefined || body.tasaInteres === null || body.tasaInteres === "" || !(tasa >= 0)) {
+        return { error: "La tasa de interés no es válida" }
+    }
+    if (monto > MONTO_MAXIMO) return { error: "El monto es demasiado grande" }
+    if (tasa > TASA_MAXIMA) return { error: `La tasa de interés no puede pasar del ${TASA_MAXIMA} % mensual` }
+
+    // Las fechas llegan como "AAAA-MM-DD"; Prisma necesita objetos Date
+    const esFecha = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
+    if (!esFecha(body.fechaInicio) || (body.fechaFinPlazo && !esFecha(body.fechaFinPlazo))) return { error: "Fecha inválida" }
+    const inicio = new Date(`${body.fechaInicio}T00:00:00Z`)
+    const fin = body.fechaFinPlazo ? new Date(`${body.fechaFinPlazo}T00:00:00Z`) : null
+    if (isNaN(inicio.getTime()) || (fin && isNaN(fin.getTime()))) return { error: "Fecha inválida" }
+
+    const hoy = new Date()
+    const masAntigua = new Date(Date.UTC(hoy.getUTCFullYear() - ANIOS_ATRAS, hoy.getUTCMonth(), hoy.getUTCDate()))
+    const masLejana = new Date(Date.UTC(hoy.getUTCFullYear() + 1, hoy.getUTCMonth(), hoy.getUTCDate()))
+    if (inicio < masAntigua || inicio > masLejana) {
+        return { error: `La fecha de inicio debe estar entre hace ${ANIOS_ATRAS} años y dentro de un año` }
+    }
+    if (fin && fin <= inicio) return { error: "La fecha fin debe ser posterior a la fecha de inicio" }
+    if (fin && fin > sumarMeses(inicio, ANIOS_PLAZO * 12)) return { error: `El plazo no puede pasar de ${ANIOS_PLAZO} años` }
+
+    return { montoCapital: String(body.montoCapital), tasaInteres: String(body.tasaInteres), inicio, fin }
+}
+
 // CREAR PRESTAMO
 export const createLoan = async (req: Request, res: Response) => {
     try{
         const usuarioId = res.locals.usuarioId as string
-        const {montoCapital, tasaInteres, fechaInicio, fechaFinPlazo, estado, deudorId} = req.body
+        const deudorId = String(req.body.deudorId ?? "")
 
-        if (!(Number(montoCapital) > 0) || !(Number(tasaInteres) > 0)) {
-            return res.status(400).json({ message: "El monto y la tasa de interés deben ser mayores a cero" })
+        const datos = validarPrestamo(req.body)
+        if ("error" in datos) {
+            return res.status(400).json({ message: datos.error })
         }
-
-        // Las fechas llegan como "AAAA-MM-DD"; Prisma necesita objetos Date
-        const inicio = new Date(fechaInicio)
-        const fin = fechaFinPlazo ? new Date(fechaFinPlazo) : null
-        if (isNaN(inicio.getTime()) || (fin && isNaN(fin.getTime()))) {
-            return res.status(400).json({ message: "Fecha inválida" })
-        }
-        if (fin && fin <= inicio) {
-            return res.status(400).json({ message: "La fecha fin debe ser posterior a la fecha de inicio" })
-        }
+        const { montoCapital, tasaInteres, inicio, fin } = datos
 
         // El deudor tiene que ser del mismo prestamista
         const deudor = await prisma.deudor.findFirst({ where: { id: deudorId, usuarioId } })
@@ -36,12 +66,13 @@ export const createLoan = async (req: Request, res: Response) => {
         }
 
         const newLoan = await prisma.prestamo.create({
-        data: {montoCapital, tasaInteres, fechaInicio: inicio, fechaFinPlazo: fin, estado: estado ?? "activo", deudorId, usuarioId}
+        // Todo préstamo nace activo: el estado lo maneja el backend (cerrar, pagar cuotas)
+        data: {montoCapital, tasaInteres, fechaInicio: inicio, fechaFinPlazo: fin, estado: "activo", deudorId, usuarioId}
     })
     res.status(201).json({message: "Deuda ingresada", id: newLoan.id})
     } catch(error) {
   console.error(error)
-  res.status(500).json({ error: String(error) })
+  res.status(500).json({ message: "Error en el servidor" })
 }
 }
 
@@ -83,19 +114,11 @@ export const updateLoan = async (req: Request, res: Response) => {
         const usuarioId = res.locals.usuarioId as string
         const {id} = req.params
         const idStrg = String(id)
-        const {montoCapital, tasaInteres, fechaInicio, fechaFinPlazo} = req.body
-
-        if (!(Number(montoCapital) > 0) || !(Number(tasaInteres) > 0)) {
-            return res.status(400).json({ message: "El monto y la tasa de interés deben ser mayores a cero" })
+        const datos = validarPrestamo(req.body)
+        if ("error" in datos) {
+            return res.status(400).json({ message: datos.error })
         }
-        const inicio = new Date(fechaInicio)
-        const fin = fechaFinPlazo ? new Date(fechaFinPlazo) : null
-        if (isNaN(inicio.getTime()) || (fin && isNaN(fin.getTime()))) {
-            return res.status(400).json({ message: "Fecha inválida" })
-        }
-        if (fin && fin <= inicio) {
-            return res.status(400).json({ message: "La fecha fin debe ser posterior a la fecha de inicio" })
-        }
+        const { montoCapital, tasaInteres, inicio, fin } = datos
 
         const existe = await prisma.prestamo.findFirst({ where: { id: idStrg, usuarioId } })
         if (!existe) {
@@ -124,6 +147,9 @@ export const updateLoan = async (req: Request, res: Response) => {
             if (cambiaInicio) {
                 // No hay pagadas (se verificó arriba): se borran todas y la sincronización las rehace
                 await tx.cuota.deleteMany({ where: { prestamoId: idStrg } })
+            } else if (Number(tasaInteres) === 0) {
+                // Pasó a sin interés: las cuotas sin pagar sobran; las pagadas quedan como registro
+                await tx.cuota.deleteMany({ where: { prestamoId: idStrg, pagado: false } })
             } else {
                 if (fin) {
                     await tx.cuota.deleteMany({ where: { prestamoId: idStrg, pagado: false, fechaVencimiento: { gt: fin } } })

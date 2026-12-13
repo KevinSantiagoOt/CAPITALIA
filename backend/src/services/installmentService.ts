@@ -60,9 +60,10 @@ const sincronizarPrestamo = async (prestamo: {
 }
 
 const sincronizar = async (usuarioId: string) => {
-    // Si ya devolvió el capital no se generan más cuotas, aunque siga activo por cuotas pendientes
+    // Si ya devolvió el capital no se generan más cuotas, aunque siga activo por cuotas pendientes.
+    // Los préstamos sin interés (tasa 0) nunca tienen cuotas
     const prestamos = await prisma.prestamo.findMany({
-        where: { usuarioId, estado: "activo", capitalDevuelto: null }
+        where: { usuarioId, estado: "activo", capitalDevuelto: null, tasaInteres: { gt: 0 } }
     })
     for (const prestamo of prestamos) {
         await sincronizarPrestamo(prestamo)

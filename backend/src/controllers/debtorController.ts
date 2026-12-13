@@ -3,15 +3,35 @@ import { Prisma } from "@prisma/client"
 import prisma from "../lib/prisma"
 import { borrarArchivosDePrestamos } from "./documentController"
 
+// VALIDA LOS DATOS DE UN DEUDOR (al crear y al editar)
+// Recorta espacios y respeta el largo de cada columna; un texto vacío en teléfono o dirección se guarda como nulo
+const LARGOS = { nombre: 100, cedula: 20, telefono: 20, direccion: 255 }
+
+const validarDeudor = (body: Record<string, unknown>) => {
+    const texto = (v: unknown) => (v === undefined || v === null ? undefined : String(v).trim())
+    const nombre = texto(body.nombre)
+    const cedula = texto(body.cedula)
+    const telefono = texto(body.telefono)
+    const direccion = texto(body.direccion)
+
+    if (!nombre || !cedula) return { error: "El nombre y la cédula son obligatorios" }
+    if (nombre.length > LARGOS.nombre) return { error: `El nombre no puede pasar de ${LARGOS.nombre} caracteres` }
+    if (cedula.length > LARGOS.cedula) return { error: `La cédula no puede pasar de ${LARGOS.cedula} caracteres` }
+    if (telefono && telefono.length > LARGOS.telefono) return { error: `El teléfono no puede pasar de ${LARGOS.telefono} caracteres` }
+    if (direccion && direccion.length > LARGOS.direccion) return { error: `La dirección no puede pasar de ${LARGOS.direccion} caracteres` }
+
+    return { nombre, cedula, telefono: telefono || null, direccion: direccion || null }
+}
+
 // CREAR DEUDOR
 export const createDebtor = async (req: Request, res: Response) => {
     try{
         const usuarioId = res.locals.usuarioId as string
-        const {nombre, cedula, telefono, direccion} = req.body
-
-        if (!nombre || !cedula) {
-            return res.status(400).json({ message: "El nombre y la cédula son obligatorios" })
+        const datos = validarDeudor(req.body)
+        if ("error" in datos) {
+            return res.status(400).json({ message: datos.error })
         }
+        const {nombre, cedula, telefono, direccion} = datos
 
         const newDebtor = await prisma.deudor.create({
         data: { nombre, cedula, telefono, direccion, usuarioId}
@@ -56,11 +76,11 @@ export const updateDebtor = async (req: Request, res: Response) => {
         const usuarioId = res.locals.usuarioId as string
         const {id} = req.params
         const idNum = String(id)
-        const {nombre, cedula, telefono, direccion} = req.body
-
-        if (nombre === "" || cedula === "") {
-            return res.status(400).json({ message: "El nombre y la cédula son obligatorios" })
+        const datos = validarDeudor(req.body)
+        if ("error" in datos) {
+            return res.status(400).json({ message: datos.error })
         }
+        const {nombre, cedula, telefono, direccion} = datos
 
         const existe = await prisma.deudor.findFirst({ where: { id: idNum, usuarioId } })
         if (!existe) {

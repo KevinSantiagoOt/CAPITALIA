@@ -4,11 +4,12 @@ import * as SecureStore from "expo-secure-store";
 import { api } from "@/services/api";
 import { hoyTexto } from "@/utils/fechas";
 
-// RECORDATORIOS DE CUOTAS Y PLAZOS (notificaciones locales)
+// RECORDATORIOS DE CUOTAS, PLAZOS Y PRÉSTAMOS SIN INTERÉS (notificaciones locales)
 // El celular los programa cada vez que se cargan los préstamos activos (Inicio, o después de
 // marcar una cuota) y suenan a las 8 a. m. aunque la app esté cerrada:
 //  - Cuota: el día anterior, el mismo día y 3 días después si sigue sin pagar
 //  - Plazo con fecha fin: 7 días antes y el mismo día
+//  - Préstamo sin interés: cada 15 días desde que se prestó, preguntando si ya lo devolvieron
 // Cada vez se borran todos y se vuelven a programar, así lo pagado o cerrado deja de avisar.
 
 const HORA = 8;
@@ -16,10 +17,13 @@ const HORA = 8;
 const MAXIMO = 60;
 const CANAL = "recordatorios";
 const PREFERENCIA = "notificaciones"; // "no" si Wilfer las apagó en Ajustes
+const DIAS_SIN_INTERES = 15; // cada cuánto se pregunta por un préstamo sin interés
 
 type PrestamoActivo = {
   id: string;
   montoCapital: string;
+  tasaInteres: string;
+  fechaInicio: string;
   fechaFinPlazo: string | null;
   capitalDevuelto: string | null;
   deudor?: { nombre: string };
@@ -99,6 +103,24 @@ const armarRecordatorios = (prestamos: PrestamoActivo[]) => {
         { fecha: alas8(fecha), titulo: "Cuota para hoy", texto: `Hoy vence la cuota de ${nombre} por ${monto}`, prestamoId: p.id },
         { fecha: alas8(fecha, 3), titulo: "Cuota vencida", texto: `La cuota de ${nombre} por ${monto} lleva 3 días vencida`, prestamoId: p.id }
       );
+    }
+
+    // Sin interés: cada 15 días desde que se prestó, mientras no lo hayan devuelto.
+    // Se programan los de los próximos 60 días; al abrir la app se programan los siguientes
+    if (Number(p.tasaInteres) === 0 && !p.capitalDevuelto) {
+      const capital = formatearMonto(p.montoCapital);
+      const hoyMs = Date.now();
+      for (let dias = DIAS_SIN_INTERES; dias <= DIAS_SIN_INTERES * 400; dias += DIAS_SIN_INTERES) {
+        const fecha = alas8(p.fechaInicio, dias);
+        if (fecha.getTime() <= hoyMs) continue;
+        if (fecha.getTime() > hoyMs + 60 * 86400000) break;
+        lista.push({
+          fecha,
+          titulo: "Préstamo sin interés",
+          texto: `Le prestaste ${capital} a ${nombre} hace ${dias} días. ¿Ya te lo devolvió?`,
+          prestamoId: p.id,
+        });
+      }
     }
 
     // Plazo: solo si tiene fecha fin y todavía no devolvió el capital

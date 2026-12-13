@@ -127,7 +127,9 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
   useBarraClara();
   const [deudor, setDeudor] = useState<{ id: string; nombre: string } | null>(deudorFijo ?? null);
   const [monto, setMonto] = useState(inicial ? String(inicial.monto) : ""); // solo dígitos, ej "2000000"
-  const [tasa, setTasa] = useState(inicial ? String(inicial.tasa) : ""); // ej "4.5"
+  const [tasa, setTasa] = useState(inicial && inicial.tasa > 0 ? String(inicial.tasa) : ""); // ej "4.5"
+  // Apagado = préstamo sin interés (a personas de confianza): tasa 0, sin cuotas
+  const [cobraInteres, setCobraInteres] = useState(inicial ? inicial.tasa > 0 : true);
   const [fechaInicio, setFechaInicio] = useState(inicial?.fechaInicio ?? new Date());
   const [tieneFin, setTieneFin] = useState(inicial ? inicial.fechaFin !== null : false);
   const [fechaFin, setFechaFin] = useState(inicial?.fechaFin ?? sumarMeses(new Date(), 6));
@@ -160,7 +162,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
 
   // ---------- VISTA PREVIA ----------
   const montoNumero = Number(monto) || 0;
-  const tasaNumero = Number(tasa.replace(",", ".")) || 0;
+  const tasaNumero = cobraInteres ? Number(tasa.replace(",", ".")) || 0 : 0;
   const interesMensual = (montoNumero * tasaNumero) / 100;
 
   // Misma regla que el backend (installmentService):
@@ -179,7 +181,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
   const guardar = async () => {
     if (!deudor) return Alert.alert("Faltan datos", "Elige el deudor");
     if (montoNumero <= 0) return Alert.alert("Faltan datos", "Escribe el monto del préstamo");
-    if (tasaNumero <= 0) return Alert.alert("Faltan datos", "Escribe la tasa de interés mensual");
+    if (cobraInteres && tasaNumero <= 0) return Alert.alert("Faltan datos", "Escribe la tasa de interés mensual");
     if (tieneFin && fechaFin <= fechaInicio) {
       return Alert.alert("Fechas inválidas", "La fecha fin debe ser posterior a la fecha de inicio");
     }
@@ -239,15 +241,33 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
             keyboardType="number-pad"
           />
 
-          <Text style={styles.label}>Interés mensual (%) *</Text>
-          <TextInput
-            style={styles.input}
-            value={tasa}
-            onChangeText={(texto) => setTasa(texto.replace(/[^0-9.,]/g, ""))}
-            placeholder="Ej: 5"
-            placeholderTextColor={colores.textoTenue}
-            keyboardType="decimal-pad"
-          />
+          <View style={styles.filaSwitch}>
+            <Text style={styles.labelSwitch}>Cobra interés</Text>
+            <Switch
+              value={cobraInteres}
+              onValueChange={setCobraInteres}
+              trackColor={{ false: colores.iconoTenue, true: colores.primario }}
+              ios_backgroundColor={colores.iconoTenue}
+            />
+          </View>
+          {cobraInteres ? (
+            <>
+              <Text style={styles.label}>Interés mensual (%) *</Text>
+              <TextInput
+                style={styles.input}
+                value={tasa}
+                onChangeText={(texto) => setTasa(texto.replace(/[^0-9.,]/g, ""))}
+                placeholder="Ej: 5"
+                placeholderTextColor={colores.textoTenue}
+                keyboardType="decimal-pad"
+              />
+            </>
+          ) : (
+            <Text style={styles.ayuda}>
+              Sin interés: no se crean cuotas. Cada 15 días te llega un recordatorio para preguntarte si ya te lo
+              devolvieron.
+            </Text>
+          )}
 
           <Text style={styles.label}>Fecha de inicio *</Text>
           {bloquearInicio ? (
@@ -277,8 +297,29 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
             <CampoFecha valor={fechaFin} onCambio={setFechaFin} minima={sumarMeses(fechaInicio, 1)} />
           ) : (
             <Text style={styles.ayuda}>
-              Sin fecha fin: se cobra interés cada mes hasta que devuelva el capital.
+              {cobraInteres
+                ? "Sin fecha fin: se cobra interés cada mes hasta que devuelva el capital."
+                : "Sin fecha fin: queda pendiente hasta que te lo devuelvan."}
             </Text>
+          )}
+
+          {/* Vista previa de un préstamo sin interés */}
+          {montoNumero > 0 && !cobraInteres && (
+            <View style={styles.preview}>
+              <Text style={styles.previewTitulo}>Resumen</Text>
+              <Text style={styles.previewLinea}>
+                Préstamo sin interés de <Text style={styles.previewValor}>{formatearMonto(montoNumero)}</Text>
+              </Text>
+              {edicion ? (
+                <Text style={styles.previewLinea}>
+                  Si tenía cuotas sin pagar, se eliminarán. Las pagadas se conservan.
+                </Text>
+              ) : (
+                <Text style={styles.previewLinea}>
+                  No se crean cuotas. Te recordaremos cada 15 días, a las 8 a. m., que está pendiente.
+                </Text>
+              )}
+            </View>
           )}
 
           {/* Vista previa para confirmar que las cuentas están bien */}

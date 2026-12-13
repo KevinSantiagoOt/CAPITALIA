@@ -280,6 +280,10 @@ export default function DetallePrestamoScreen() {
   const plazo = estadoPlazo(prestamo);
   const interesMensual = (Number(prestamo.montoCapital) * Number(prestamo.tasaInteres)) / 100;
   const pagadas = prestamo.cuotas.filter((c) => c.pagado).length;
+  // Sin interés (tasa 0): no tiene cuotas; solo queda pendiente hasta que le devuelvan el dinero
+  const sinInteres = Number(prestamo.tasaInteres) === 0;
+  const pendienteSinInteres = sinInteres && prestamo.estado === "activo" && !prestamo.capitalDevuelto;
+  const diasPrestado = -diasHasta(prestamo.fechaInicio);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -304,7 +308,9 @@ export default function DetallePrestamoScreen() {
             {formatearMonto(prestamo.montoCapital)}
           </Text>
           <Text style={styles.destacadaInteres}>
-            {formatearMonto(String(interesMensual))} de interés al mes ({prestamo.tasaInteres}%)
+            {sinInteres
+              ? "Préstamo sin interés"
+              : `${formatearMonto(String(interesMensual))} de interés al mes (${prestamo.tasaInteres}%)`}
           </Text>
         </View>
 
@@ -338,6 +344,23 @@ export default function DetallePrestamoScreen() {
             </TouchableOpacity>
             <TouchableOpacity style={styles.botonExtender} onPress={extender}>
               <Text style={styles.botonExtenderTexto}>Extender el plazo</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Sin interés: la pregunta de siempre (el recordatorio de cada 15 días abre esta pantalla).
+            Si el plazo ya venció, el aviso de arriba ya tiene el botón de "Devolvió el capital" */}
+        {pendienteSinInteres && plazo !== "vencido" && plazo !== "hoy" && (
+          <View style={[styles.aviso, styles.avisoSinInteres]}>
+            <Text style={styles.avisoSinInteresTitulo}>
+              Préstamo sin interés desde el {formatearFecha(prestamo.fechaInicio)}
+              {diasPrestado > 0 ? ` (hace ${diasPrestado} día${diasPrestado !== 1 ? "s" : ""})` : ""}.
+            </Text>
+            <Text style={styles.avisoPlazoTexto}>
+              ¿Ya te devolvió los {formatearMonto(prestamo.montoCapital)}?
+            </Text>
+            <TouchableOpacity style={styles.botonDevolvio} onPress={cerrar}>
+              <Text style={styles.botonDevolvioTexto}>Ya me lo devolvió</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -392,6 +415,8 @@ export default function DetallePrestamoScreen() {
 
         <Letras prestamoId={prestamo.id} documentos={prestamo.documentos} onCambio={cargarPrestamo} />
 
+        {/* Un préstamo sin interés no tiene cuotas (salvo las pagadas de cuando sí cobraba) */}
+        {(!sinInteres || prestamo.cuotas.length > 0) && (
         <View style={styles.seccionFila}>
           <Text style={styles.seccionTitulo}>Cuotas</Text>
           {prestamo.cuotas.length > 0 && (
@@ -401,7 +426,9 @@ export default function DetallePrestamoScreen() {
           )}
         </View>
 
-        {prestamo.cuotas.length === 0 && <Text style={styles.vacio}>Sin cuotas registradas</Text>}
+        )}
+
+        {!sinInteres && prestamo.cuotas.length === 0 && <Text style={styles.vacio}>Sin cuotas registradas</Text>}
 
         {prestamo.cuotas.map((item) => {
           const estado = estadoVencimiento(item.fechaVencimiento);
@@ -530,6 +557,8 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   avisoPendienteTexto: { color: c.aviso },
   avisoPlazo: { backgroundColor: c.peligroSuave, padding: 14 },
   avisoPlazoTitulo: { color: c.peligro, fontWeight: "bold", fontSize: 15 },
+  avisoSinInteres: { backgroundColor: c.primarioSuave, padding: 14 },
+  avisoSinInteresTitulo: { color: c.primario, fontWeight: "bold", fontSize: 15 },
   avisoPlazoTexto: { color: c.texto, marginTop: 4, marginBottom: 12 },
   botonDevolvio: { backgroundColor: c.exito, padding: 12, borderRadius: 10, alignItems: "center" },
   botonDevolvioTexto: { color: c.sobrePrimario, fontWeight: "bold" },

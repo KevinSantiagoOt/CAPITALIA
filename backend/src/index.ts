@@ -1,5 +1,7 @@
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
 import 'dotenv/config'
 import authRoutes from './routes/authRoutes'
 import debtorRoutes from './routes/debtorRoutes'
@@ -15,8 +17,20 @@ const app = express()
 // esto hace que el límite de intentos de login vea la IP real de cada celular
 app.set('trust proxy', 1)
 
+// Cabeceras de seguridad estándar (helmet) y cuerpo JSON de máximo 100 KB
+app.use(helmet())
 app.use(cors())
-app.use(express.json())
+app.use(express.json({ limit: '100kb' }))
+
+// Límite general por conexión: frena a quien golpee la API miles de veces (subiría el gasto
+// de Railway o tumbaría el servidor). Cada pantalla de la app hace unas 5 peticiones: sobra margen
+app.use('/api', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Demasiadas peticiones. Espera unos minutos e intenta de nuevo.' },
+}))
 
 app.get('/ping', (_req, res) => {
   res.send('pong')

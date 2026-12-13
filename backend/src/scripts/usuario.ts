@@ -28,8 +28,8 @@ const preguntarOculto = (texto: string) =>
 
 const pedirPassword = async () => {
   while (true) {
-    const password = await preguntarOculto('Contraseña nueva (mínimo 6 caracteres): ')
-    if (password.length < 6) {
+    const password = await preguntarOculto('Contraseña nueva (mínimo 8 caracteres): ')
+    if (password.length < 8) {
       console.log('Muy corta, intenta de nuevo.')
       continue
     }
