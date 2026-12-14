@@ -1,0 +1,12 @@
+// Página web de Capitalia (capitaliaapp.com) en Cloudflare Workers.
+// Cloudflare la publica sola en cada push a master: solo sirve los archivos de la carpeta web/
+// (index, privacidad, eliminar-cuenta). No hay código de servidor.
+{
+  "name": "capitalia",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web",
+    // "/privacidad" sirve privacidad.html (sin el .html en la dirección)
+    "html_handling": "auto-trailing-slash"
+  }
+}
