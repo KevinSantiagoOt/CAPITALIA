@@ -21,7 +21,8 @@ for (const canal of CANALES) {
   console.log(`\nPublicando en el canal "${canal}"...`);
   const resultado = spawnSync(
     "npx",
-    ["eas-cli@latest", "update", "--channel", canal, "--environment", "preview", "--message", mensaje],
+    // Con shell: true la consola parte el texto por espacios: el mensaje va entre comillas
+    ["eas-cli@latest", "update", "--channel", canal, "--environment", "preview", "--message", `"${mensaje.replace(/"/g, "'")}"`],
     { stdio: "inherit", shell: true, env: { ...process.env, EXPO_PUBLIC_API_URL: URL_SERVIDOR } }
   );
   if (resultado.status !== 0) {
