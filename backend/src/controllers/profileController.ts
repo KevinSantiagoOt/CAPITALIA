@@ -1,8 +1,8 @@
 import { Request, Response } from "express"
 import bcrypt from "bcryptjs"
-import { Prisma } from "@prisma/client"
 import prisma from "../lib/prisma"
 import { firmarToken } from "../lib/token"
+import { borrarArchivosDePrestamos } from "./documentController"
 
 // VER MI PERFIL (nunca devuelve la contraseña)
 export const getProfile = async (req: Request, res: Response) => {
@@ -21,31 +21,55 @@ export const getProfile = async (req: Request, res: Response) => {
     }
 }
 
-// EDITAR NOMBRE Y CORREO
+// EDITAR EL NOMBRE
+// El correo no se cambia desde la app: sin confirmar el nuevo con un código, quien tuviera el
+// celular desbloqueado podría poner su correo y quedarse con la cuenta (si llega "email", se ignora)
 export const updateProfile = async (req: Request, res: Response) => {
     try {
         const usuarioId = res.locals.usuarioId as string
         const nombre = String(req.body.nombre ?? "").trim()
-        const email = String(req.body.email ?? "").trim().toLowerCase()
 
-        if (!nombre || !email) {
-            return res.status(400).json({ message: "El nombre y el correo son obligatorios" })
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            return res.status(400).json({ message: "El correo no es válido" })
+        if (!nombre || nombre.length > 100) {
+            return res.status(400).json({ message: "Escribe tu nombre (máximo 100 caracteres)" })
         }
 
         const usuario = await prisma.usuario.update({
             where: { id: usuarioId },
-            data: { nombre, email },
+            data: { nombre },
             select: { id: true, nombre: true, email: true }
         })
         res.json(usuario)
     } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            return res.status(409).json({ message: "Ese correo ya lo usa otra cuenta" })
+        console.error(error)
+        res.status(500).json({ message: "Error en el servidor" })
+    }
+}
+
+// ELIMINAR MI CUENTA: { password }. Apple y Google lo exigen a las apps que permiten crear cuentas.
+// Borra primero las letras en Cloudinary y luego la cuenta: la BD borra en cascada deudores,
+// préstamos, cuotas, documentos y códigos. Pide la contraseña, para que no se haga por error
+// o con el celular desbloqueado en manos de otro
+export const deleteAccount = async (req: Request, res: Response) => {
+    try {
+        const usuarioId = res.locals.usuarioId as string
+        const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } })
+        if (!usuario) {
+            return res.status(404).json({ message: "Usuario no encontrado" })
         }
-        res.status(500).json({ error: "Error en el servidor" })
+
+        // 400 y no 401: un 401 haría que la app cierre la sesión
+        const valida = await bcrypt.compare(String(req.body.password ?? ""), usuario.password)
+        if (!valida) {
+            return res.status(400).json({ message: "La contraseña no es correcta" })
+        }
+
+        const prestamos = await prisma.prestamo.findMany({ where: { usuarioId }, select: { id: true } })
+        await borrarArchivosDePrestamos(prestamos.map((p) => p.id))
+        await prisma.usuario.delete({ where: { id: usuarioId } })
+        res.json({ message: "Cuenta eliminada" })
+    } catch (error) {
+        console.error(error)
+        res.status(500).json({ message: "No se pudo eliminar la cuenta. Intenta de nuevo." })
     }
 }
 

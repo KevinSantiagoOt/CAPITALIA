@@ -9,6 +9,34 @@ import * as Notifications from "expo-notifications";
 export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 if (!BASE_URL) console.error("Falta EXPO_PUBLIC_API_URL: créala en mobile/.env.local");
 
+// GUARDA LA SESION QUE DEVUELVE EL BACKEND (login, confirmar correo, contraseña nueva) Y ENTRA A LA APP
+export type Sesion = { token: string; nombre: string; id: string };
+export async function iniciarSesion(sesion: Sesion) {
+  await SecureStore.setItemAsync("userToken", sesion.token);
+  await SecureStore.setItemAsync("userName", sesion.nombre);
+  await SecureStore.setItemAsync("userId", String(sesion.id));
+  router.replace("/home");
+}
+
+// PETICIONES DE LAS PANTALLAS DE ACCESO (login, crear cuenta, recuperar contraseña)
+// No usan api(): ahí no hay sesión, y un 401 o un 403 significan otra cosa (contraseña
+// incorrecta, correo sin confirmar), no "sesión vencida". Devuelve el estado y la respuesta
+export async function apiPublica<T = any>(path: string, body: unknown): Promise<{ status: number; data: T }> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // fetch falla sin respuesta: el servidor está apagado o no hay internet
+    throw new Error("No se pudo conectar con Capitalia. Revisa tu conexión e intenta de nuevo.");
+  }
+  const text = await response.text();
+  return { status: response.status, data: (text ? JSON.parse(text) : {}) as T };
+}
+
 // BORRA LA SESION GUARDADA Y VUELVE AL LOGIN
 // También borra los recordatorios programados: no deben sonar con datos de otra sesión
 export async function cerrarSesion() {

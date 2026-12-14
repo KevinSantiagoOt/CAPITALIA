@@ -141,6 +141,12 @@ export default function AjustesScreen() {
             <Text style={styles.filaTexto}>Contraseña</Text>
             <Ionicons name="chevron-forward" size={18} color={colores.iconoTenue} />
           </TouchableOpacity>
+          <View style={styles.separadorFila} />
+          <TouchableOpacity style={styles.fila} onPress={() => router.push("/cuenta/eliminar")}>
+            <Ionicons name="trash-outline" size={18} color={colores.peligro} style={styles.filaIcono} />
+            <Text style={[styles.filaTexto, styles.cerrarSesionTexto]}>Eliminar mi cuenta</Text>
+            <Ionicons name="chevron-forward" size={18} color={colores.iconoTenue} />
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={[styles.grupo, styles.fila, styles.cerrarSesion]} onPress={confirmarCierre}>
@@ -186,6 +192,7 @@ const crearEstilos = (c: Colores) =>
     fila: { flexDirection: "row", alignItems: "center", paddingVertical: 16, paddingHorizontal: 16 },
     filaIcono: { width: 30 },
     filaTexto: { flex: 1, fontSize: 16, fontWeight: "600", color: c.texto },
+    separadorFila: { height: 1, backgroundColor: c.separador, marginLeft: 46 },
 
     // PERFIL
     perfil: { flexDirection: "row", alignItems: "center", padding: 14, gap: 14 },

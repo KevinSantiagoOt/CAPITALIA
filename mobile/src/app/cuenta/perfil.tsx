@@ -41,8 +41,8 @@ export default function PerfilScreen() {
   }, []);
 
   const guardar = async () => {
-    if (!nombre.trim() || !email.trim()) {
-      Alert.alert("Faltan datos", "El nombre y el correo son obligatorios");
+    if (!nombre.trim()) {
+      Alert.alert("Falta el nombre", "Escribe tu nombre");
       return;
     }
 
@@ -50,7 +50,7 @@ export default function PerfilScreen() {
     try {
       const perfil = await api<Perfil>("/api/perfil", {
         method: "PUT",
-        body: { nombre: nombre.trim(), email: email.trim() },
+        body: { nombre: nombre.trim() },
       });
       // El saludo de Inicio usa el nombre guardado en el celular
       await SecureStore.setItemAsync("userName", perfil.nombre);
@@ -86,16 +86,12 @@ export default function PerfilScreen() {
               placeholderTextColor={colores.textoTenue}
             />
 
+            {/* El correo no se cambia desde la app: haría falta confirmar el nuevo con un código */}
             <Text style={styles.label}>Correo</Text>
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholderTextColor={colores.textoTenue}
-            />
-            <Text style={styles.ayuda}>Es el correo con el que inicias sesión.</Text>
+            <View style={[styles.input, styles.inputFijo]}>
+              <Text style={{ fontSize: 16, color: colores.textoSecundario }}>{email}</Text>
+            </View>
+            <Text style={styles.ayuda}>Es el correo con el que inicias sesión. No se puede cambiar.</Text>
 
             <TouchableOpacity style={styles.boton} onPress={guardar} disabled={guardando}>
               {guardando ? <ActivityIndicator color={colores.sobrePrimario} /> : <Text style={styles.botonTexto}>Guardar cambios</Text>}

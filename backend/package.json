@@ -11,6 +11,7 @@
     "build": "prisma generate && tsc",
     "start": "node dist/index.js",
     "usuario": "ts-node src/scripts/usuario.ts",
+    "correo": "ts-node src/scripts/correo.ts",
     "respaldo": "ts-node src/scripts/respaldo.ts",
     "restaurar": "ts-node src/scripts/restaurar.ts"
   },
