@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { api } from "@/services/api";
 import { hoyTexto } from "@/utils/fechas";
+import { totalAbonado, saldoPendiente } from "@/utils/abonos";
 
 // RECORDATORIOS DE CUOTAS, PLAZOS Y PRÉSTAMOS SIN INTERÉS (notificaciones locales)
 // El celular los programa cada vez que se cargan los préstamos activos (Inicio, o después de
@@ -26,6 +27,7 @@ type PrestamoActivo = {
   fechaInicio: string;
   fechaFinPlazo: string | null;
   capitalDevuelto: string | null;
+  abonos?: { monto: string }[];
   deudor?: { nombre: string };
   cuotas?: { montoInteres: string; fechaVencimiento: string; pagado: boolean | null }[];
 };
@@ -117,7 +119,9 @@ const armarRecordatorios = (prestamos: PrestamoActivo[]) => {
         lista.push({
           fecha,
           titulo: "Préstamo sin interés",
-          texto: `Le prestaste ${capital} a ${nombre} hace ${dias} días. ¿Ya te lo devolvió?`,
+          texto: totalAbonado(p) > 0
+            ? `${nombre} todavía te debe ${formatearMonto(String(saldoPendiente(p)))} de ${capital}. ¿Ya te pagó algo?`
+            : `Le prestaste ${capital} a ${nombre} hace ${dias} días. ¿Ya te lo devolvió?`,
           prestamoId: p.id,
         });
       }

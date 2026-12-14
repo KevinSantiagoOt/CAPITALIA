@@ -1,7 +1,9 @@
 // RESPALDOS DE LA BASE DE DATOS EN CLOUDINARY
 // Cada respaldo es un archivo JSON con TODAS las tablas (una foto completa de ese momento).
 // Se guarda como archivo privado ("authenticated", tipo "raw") en la carpeta RESPALDO_CARPETA.
-// Se conservan los diarios de los últimos 30 días y, de cada mes anterior, el más antiguo del mes.
+// Se conservan los diarios de los últimos 30 días y, de cada mes anterior, el más antiguo del mes
+// durante 12 meses (después se borra: la ley exige que los datos de una cuenta eliminada no queden
+// para siempre; así lo dice la política de privacidad).
 import { v2 as cloudinary } from 'cloudinary'
 import prisma from '../lib/prisma'
 import '../lib/cloudinary' // configura las claves de Cloudinary
@@ -9,6 +11,7 @@ import '../lib/cloudinary' // configura las claves de Cloudinary
 // Para pruebas en el PC se puede usar otra carpeta y no mezclar con los respaldos reales
 const CARPETA = process.env.RESPALDO_CARPETA || 'capitalia/respaldos'
 const DIAS_DIARIOS = 30
+const MESES_MENSUALES = 12
 const OPCIONES = { resource_type: 'raw' as const, type: 'authenticated' as const }
 
 // Fecha de hoy en Colombia como "AAAA-MM-DD" (el servidor está en hora universal)
@@ -23,6 +26,7 @@ export const exportarDatos = async () => ({
     prestamos: await prisma.prestamo.findMany(),
     cuotas: await prisma.cuota.findMany(),
     documentos: await prisma.documento.findMany(),
+    abonos: await prisma.abono.findMany(),
 })
 
 export type Respaldo = Awaited<ReturnType<typeof exportarDatos>>
@@ -49,11 +53,12 @@ export const listarRespaldos = async () => {
     return nombres.sort()
 }
 
-// CUALES BORRAR: los de hace más de 30 días, salvo el más antiguo de cada mes (queda para siempre).
-// Solo considera los diarios ("respaldo-AAAA-MM-DD"); los demás (ej. "antes-de-restaurar-...") no se tocan
+// CUALES BORRAR: los de hace más de 30 días, salvo el más antiguo de cada mes de los últimos 12 meses.
+// Las "antes-de-restaurar-..." se borran a los 12 meses
 export const seleccionarParaBorrar = (nombres: string[], hoy: string) => {
     const [a, m, d] = hoy.split('-').map(Number)
     const limite = new Date(Date.UTC(a, m - 1, d - DIAS_DIARIOS)).toISOString().slice(0, 10)
+    const limiteMensual = new Date(Date.UTC(a, m - 1 - MESES_MENSUALES, d)).toISOString().slice(0, 10)
 
     const diarios = nombres
         .map((nombre) => ({ nombre, fecha: /^respaldo-(\d{4}-\d{2}-\d{2})$/.exec(nombre)?.[1] }))
@@ -70,7 +75,16 @@ export const seleccionarParaBorrar = (nombres: string[], hoy: string) => {
         }
     }
 
-    return diarios.filter((r) => r.fecha < limite && !primeroDelMes.has(r.nombre)).map((r) => r.nombre)
+    // Las copias "antes-de-restaurar-AAAA-MM-DD-..." también guardan todo: se borran a los 12 meses
+    const viejasDeRestaurar = nombres.filter((n) => {
+        const fecha = /^antes-de-restaurar-(\d{4}-\d{2}-\d{2})/.exec(n)?.[1]
+        return fecha !== undefined && fecha < limiteMensual
+    })
+
+    return diarios
+        .filter((r) => r.fecha < limite && (!primeroDelMes.has(r.nombre) || r.fecha < limiteMensual))
+        .map((r) => r.nombre)
+        .concat(viejasDeRestaurar)
 }
 
 export const borrarRespaldos = async (nombres: string[]) => {
@@ -98,6 +112,7 @@ export const restaurarDatos = async (datos: Respaldo) => {
     await prisma.$transaction(
         async (tx) => {
             // Se borra de las tablas hijas a las padres, y se crea al revés
+            await tx.abono.deleteMany()
             await tx.documento.deleteMany()
             await tx.cuota.deleteMany()
             await tx.prestamo.deleteMany()
@@ -109,6 +124,8 @@ export const restaurarDatos = async (datos: Respaldo) => {
             await tx.prestamo.createMany({ data: datos.prestamos })
             await tx.cuota.createMany({ data: datos.cuotas })
             await tx.documento.createMany({ data: datos.documentos })
+            // Los respaldos anteriores al 14 dic 2026 no traen abonos
+            await tx.abono.createMany({ data: datos.abonos ?? [] })
         },
         { timeout: 120_000 }
     )

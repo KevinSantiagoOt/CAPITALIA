@@ -89,7 +89,8 @@ export const getLoanById = async (req: Request, res: Response) => {
       include: {
         deudor: true,    // datos del deudor
         cuotas: { orderBy: { fechaVencimiento: "asc" } },    // sus cuotas, de la más vieja a la más nueva
-        documentos: true // sus documentos
+        documentos: true, // sus documentos
+        abonos: { orderBy: [{ fecha: "desc" }, { createdAt: "desc" }] }, // préstamos sin interés: lo que ha abonado
       }
     })
 
@@ -126,6 +127,18 @@ export const updateLoan = async (req: Request, res: Response) => {
         }
         if (existe.estado !== "activo" || existe.capitalDevuelto) {
             return res.status(409).json({ message: "No se puede editar un préstamo cerrado" })
+        }
+
+        // Con abonos (préstamo sin interés): debe seguir sin interés, y el monto no puede quedar
+        // por debajo de lo ya abonado
+        const abonado = (await prisma.abono.aggregate({ where: { prestamoId: idStrg }, _sum: { monto: true } }))._sum.monto
+        if (abonado && abonado.gt(0)) {
+            if (Number(tasaInteres) !== 0) {
+                return res.status(409).json({ message: "No se le puede poner interés a un préstamo que ya tiene abonos" })
+            }
+            if (abonado.gte(montoCapital)) {
+                return res.status(409).json({ message: `El monto debe ser mayor a lo ya abonado ($${Number(abonado).toLocaleString("es-CO")})` })
+            }
         }
 
         const cambiaInicio = inicio.getTime() !== existe.fechaInicio.getTime()
@@ -287,7 +300,8 @@ export const getAllLoans = async (req: Request, res: Response) => {
       include: {
         deudor: true,
         cuotas: true,
-        documentos: true
+        documentos: true,
+        abonos: true
       }
     })
 
@@ -311,6 +325,7 @@ export const getActiveLoans = async (req: Request, res: Response) => {
       },include: {
         deudor: true,
         cuotas: true, // la app las usa para el badge de cuotas vencidas
+        abonos: true, // préstamos sin interés: para mostrar cuánto debe
       }
     })
     res.json(prestamos)

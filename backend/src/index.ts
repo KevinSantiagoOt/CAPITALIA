@@ -9,6 +9,7 @@ import loanRoutes from './routes/loanRoutes'
 import installmentRoutes from './routes/installmentRoutes'
 import documentRoutes from './routes/documentRoutes'
 import profileRoutes from './routes/profileRoutes'
+import abonoRoutes from './routes/abonoRoutes'
 import { verificarToken } from './middleware/auth'
 
 const app = express()
@@ -46,6 +47,7 @@ app.use('/api', loanRoutes)
 app.use('/api', installmentRoutes)
 app.use('/api', documentRoutes)
 app.use('/api', profileRoutes)
+app.use('/api', abonoRoutes)
 
 const PORT = process.env.PORT || 3000
 

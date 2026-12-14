@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
@@ -14,10 +13,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/services/api";
 import Filtro from "@/components/filtro";
+import Buscador from "@/components/buscador";
+import Vacio from "@/components/vacio";
+import { EsqueletoLista } from "@/components/esqueleto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { useBarraClara } from "@/theme/barra-estado";
-import { iniciales } from "@/utils/texto";
+import { iniciales, coincide } from "@/utils/texto";
 
 type PrestamoResumen = {
   id: string;
@@ -41,6 +43,10 @@ export default function DeudoresScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // "todos" = los que no están archivados
   const [vista, setVista] = useState<"todos" | "archivados">("todos");
+  const [busqueda, setBusqueda] = useState("");
+  const visibles = busqueda
+    ? deudores.filter((d) => coincide(d.nombre, busqueda) || d.cedula.includes(busqueda.trim()))
+    : deudores;
 
   const cargarDeudores = useCallback(async () => {
     try {
@@ -116,22 +122,36 @@ export default function DeudoresScreen() {
           onCambio={cambiarVista}
         />
 
+        {deudores.length > 0 && (
+          <Buscador valor={busqueda} onCambio={setBusqueda} placeholder="Buscar por nombre o cédula" />
+        )}
+
         {loading ? (
-          <ActivityIndicator size="large" style={{ marginTop: 40 }} />
+          <EsqueletoLista conMonto={false} />
         ) : (
           <FlatList
-            data={deudores}
+            data={visibles}
             keyExtractor={(item) => item.id}
             renderItem={renderDeudor}
             contentContainerStyle={styles.lista}
+            keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={
-              <Text style={styles.vacio}>
-                {vista === "archivados" ? "No hay deudores archivados" : "No hay deudores registrados"}
-              </Text>
+              busqueda ? (
+                <Vacio icono="search" titulo="Sin resultados" texto={`Ningún deudor coincide con "${busqueda}".`} />
+              ) : vista === "archivados" ? (
+                <Vacio icono="archive-outline" titulo="No hay deudores archivados" texto="Archiva a un deudor sin deudas para ocultarlo de la lista sin borrar su historial." />
+              ) : (
+                <Vacio
+                  icono="people-outline"
+                  titulo="Todavía no tienes deudores"
+                  texto="Registra a las personas a las que les prestas para llevar sus préstamos."
+                  accion={{ texto: "Nuevo deudor", onPress: () => router.push("/deudor/nuevo") }}
+                />
+              )
             }
             ListFooterComponent={
-              vista === "todos" ? (
+              vista === "todos" && visibles.length > 0 && !busqueda ? (
                 <TouchableOpacity style={styles.botonNuevo} onPress={() => router.push("/deudor/nuevo")}>
                   <Ionicons name="add" size={22} color={colores.texto} />
                   <Text style={styles.botonNuevoTexto}>Nuevo deudor</Text>
@@ -205,5 +225,4 @@ const crearEstilos = (c: Colores) =>
     },
     botonNuevoTexto: { fontSize: 15, fontWeight: "600", color: c.texto },
 
-    vacio: { textAlign: "center", marginTop: 40, marginBottom: 20, color: c.textoTenue },
   });

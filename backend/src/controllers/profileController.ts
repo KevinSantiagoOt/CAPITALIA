@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs"
 import prisma from "../lib/prisma"
 import { firmarToken } from "../lib/token"
 import { borrarArchivosDePrestamos } from "./documentController"
+import { enviarCodigo, comprobarCodigo } from "../services/codigoService"
 
 // VER MI PERFIL (nunca devuelve la contraseña)
 export const getProfile = async (req: Request, res: Response) => {
@@ -73,14 +74,39 @@ export const deleteAccount = async (req: Request, res: Response) => {
     }
 }
 
-// CAMBIAR CONTRASEÑA: exige la actual, para que nadie la cambie con el celular desbloqueado
+// PEDIR EL CODIGO PARA CAMBIAR LA CONTRASEÑA DESDE AJUSTES
+// Llega al correo de la cuenta: así solo quien tiene acceso a ese correo puede cambiarla,
+// aunque alguien más tenga el celular desbloqueado (y sirve aunque no recuerde la actual)
+export const pedirCodigoPassword = async (_req: Request, res: Response) => {
+    try {
+        const usuarioId = res.locals.usuarioId as string
+        const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } })
+        if (!usuario) {
+            return res.status(404).json({ message: "Usuario no encontrado" })
+        }
+        const enviado = await enviarCodigo(usuario, "cambiar")
+        res.json({
+            message: enviado
+                ? "Te enviamos un código. Revisa también la carpeta de spam."
+                : "Ya te enviamos un código hace menos de un minuto. Revisa tu correo.",
+        })
+    } catch (error) {
+        console.error(error)
+        res.status(500).json({ message: "No se pudo enviar el código. Intenta de nuevo." })
+    }
+}
+
+// CAMBIAR CONTRASEÑA: exige el código del correo (o, en apps viejas, la contraseña actual),
+// para que nadie la cambie con el celular desbloqueado
+// Body: { codigo, nueva } con el código que llegó al correo (ver pedirCodigoPassword), o
+// { actual, nueva } con la contraseña actual (versiones viejas de la app)
 export const changePassword = async (req: Request, res: Response) => {
     try {
         const usuarioId = res.locals.usuarioId as string
-        const { actual, nueva } = req.body
+        const { actual, codigo, nueva } = req.body
 
-        if (typeof nueva !== "string" || nueva.length < 8) {
-            return res.status(400).json({ message: "La nueva contraseña debe tener al menos 8 caracteres" })
+        if (typeof nueva !== "string" || nueva.length < 8 || Buffer.byteLength(nueva) > 72) {
+            return res.status(400).json({ message: "La nueva contraseña debe tener entre 8 y 72 caracteres" })
         }
 
         const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } })
@@ -88,10 +114,15 @@ export const changePassword = async (req: Request, res: Response) => {
             return res.status(404).json({ message: "Usuario no encontrado" })
         }
 
-        // 400 y no 401: un 401 haría que la app cierre la sesión
-        const actualValida = await bcrypt.compare(String(actual ?? ""), usuario.password)
-        if (!actualValida) {
-            return res.status(400).json({ message: "La contraseña actual no es correcta" })
+        // 400 y no 401 en los errores: un 401 haría que la app cierre la sesión
+        if (codigo !== undefined) {
+            const resultado = await comprobarCodigo(usuarioId, "cambiar", String(codigo).trim())
+            if (!resultado.ok) return res.status(400).json({ message: resultado.motivo })
+        } else {
+            const actualValida = await bcrypt.compare(String(actual ?? ""), usuario.password)
+            if (!actualValida) {
+                return res.status(400).json({ message: "La contraseña actual no es correcta" })
+            }
         }
 
         const hashed = await bcrypt.hash(nueva, 10)

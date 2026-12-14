@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
@@ -15,11 +14,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/services/api";
 import { estadoVencimiento, estadoPlazo } from "@/utils/fechas";
 import Filtro from "@/components/filtro";
+import Buscador from "@/components/buscador";
+import Vacio from "@/components/vacio";
+import { EsqueletoLista } from "@/components/esqueleto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { useBarraClara } from "@/theme/barra-estado";
 import { numerosMontos } from "@/theme/fuentes";
-import { iniciales } from "@/utils/texto";
+import { iniciales, coincide } from "@/utils/texto";
+import { totalAbonado, saldoPendiente } from "@/utils/abonos";
 
 type Cuota = {
   id: string;
@@ -41,6 +44,7 @@ type Prestamo = {
     telefono: string | null;
   };
   cuotas?: Cuota[];
+  abonos?: { monto: string }[]; // préstamos sin interés
 };
 
 export default function PrestamosScreen() {
@@ -52,6 +56,8 @@ export default function PrestamosScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filtro, setFiltro] = useState<"activos" | "pagados">("activos");
+  const [busqueda, setBusqueda] = useState("");
+  const visibles = busqueda ? prestamos.filter((p) => coincide(p.deudor.nombre, busqueda)) : prestamos;
 
   const cargarPrestamos = useCallback(async () => {
     try {
@@ -157,7 +163,11 @@ export default function PrestamosScreen() {
             {activo ? " · debe cuotas pendientes" : ""}
           </Text>
         ) : sinInteres ? (
-          <Text style={styles.detalle}>Préstamo sin interés</Text>
+          <Text style={styles.detalle}>
+            {totalAbonado(item) > 0
+              ? `Sin interés · debe ${formatearMonto(saldoPendiente(item))} de ${formatearMonto(Number(item.montoCapital))}`
+              : "Préstamo sin interés"}
+          </Text>
         ) : (
           <Text style={styles.detalle}>
             Interés {item.tasaInteres}% · {formatearMonto(interesMensual)} al mes
@@ -190,22 +200,36 @@ export default function PrestamosScreen() {
           onCambio={cambiarFiltro}
         />
 
+        {prestamos.length > 0 && (
+          <Buscador valor={busqueda} onCambio={setBusqueda} placeholder="Buscar por nombre del deudor" />
+        )}
+
         {loading ? (
-          <ActivityIndicator size="large" style={{ marginTop: 40 }} />
+          <EsqueletoLista />
         ) : (
           <FlatList
-            data={prestamos}
+            data={visibles}
             keyExtractor={(item) => item.id}
             renderItem={renderPrestamo}
             contentContainerStyle={styles.lista}
+            keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={
-              <Text style={styles.vacio}>
-                {filtro === "activos" ? "No hay préstamos activos" : "Todavía no hay préstamos pagados"}
-              </Text>
+              busqueda ? (
+                <Vacio icono="search" titulo="Sin resultados" texto={`Ningún préstamo de un deudor que coincida con "${busqueda}".`} />
+              ) : filtro === "activos" ? (
+                <Vacio
+                  icono="cash-outline"
+                  titulo="No tienes préstamos activos"
+                  texto="Registra un préstamo para llevar sus cuotas, abonos y recordatorios."
+                  accion={{ texto: "Nuevo préstamo", onPress: () => router.push("/prestamo/nuevo") }}
+                />
+              ) : (
+                <Vacio icono="checkmark-done-outline" titulo="Todavía no hay préstamos pagados" texto="Aquí aparecen los préstamos que ya te devolvieron." />
+              )
             }
             ListFooterComponent={
-              filtro === "activos" ? (
+              filtro === "activos" && visibles.length > 0 && !busqueda ? (
                 <TouchableOpacity style={styles.botonNuevo} onPress={() => router.push("/prestamo/nuevo")}>
                   <Ionicons name="add" size={22} color={colores.texto} />
                   <Text style={styles.botonNuevoTexto}>Nuevo préstamo</Text>
@@ -289,5 +313,4 @@ const crearEstilos = (c: Colores) =>
     },
     botonNuevoTexto: { fontSize: 15, fontWeight: "600", color: c.texto },
 
-    vacio: { textAlign: "center", marginTop: 40, marginBottom: 20, color: c.textoTenue },
   });

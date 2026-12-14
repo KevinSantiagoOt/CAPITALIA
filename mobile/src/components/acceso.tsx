@@ -14,8 +14,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { Image } from "expo-image";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+
+// El ícono de la app (assets/images/icon.png)
+const LOGO = require("../../assets/images/icon.png");
 
 // PIEZAS COMPARTIDAS DE LAS PANTALLAS DE ACCESO
 // (login, crear cuenta, confirmar correo, recuperar contraseña): mismo logo, campos, error y botón
@@ -48,12 +52,10 @@ export function PantallaAcceso({
             </TouchableOpacity>
           )}
 
-          {/* Logo: anillo azul con la C de Capitalia */}
-          <View style={styles.logo}>
-            <View style={styles.logoInterior}>
-              <Text style={styles.logoLetra}>C</Text>
-            </View>
-          </View>
+          {/* Logo: el mismo ícono de la app ("Préstamo que vuelve"), con su fondo oscuro
+              redondeado, así se ve igual en modo claro y oscuro */}
+          <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="Capitalia" />
+
 
           <Text style={styles.titulo}>{titulo}</Text>
           {subtitulo ? <Text style={styles.subtitulo}>{subtitulo}</Text> : <View style={{ height: 28 }} />}
@@ -166,25 +168,7 @@ const crearEstilos = (c: Colores) =>
     volver: { position: "absolute", left: 20, top: 16, zIndex: 1 },
 
     // LOGO
-    logo: {
-      alignSelf: "center",
-      width: 76,
-      height: 76,
-      borderRadius: 38,
-      borderWidth: 5,
-      borderColor: c.primario,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    logoInterior: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: c.destacada,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    logoLetra: { fontSize: 28, fontWeight: "bold", color: c.sobreBanda },
+    logo: { alignSelf: "center", width: 88, height: 88, borderRadius: 22 },
 
     titulo: { fontSize: 28, fontWeight: "bold", textAlign: "center", marginTop: 24, color: c.texto },
     subtitulo: { fontSize: 15, lineHeight: 22, textAlign: "center", marginTop: 8, marginBottom: 32, color: c.textoSecundario },

@@ -149,6 +149,22 @@ export default function AjustesScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* INFORMACIÓN: la política está en la página web (la Play Store pide poder verla desde la app) */}
+        <Text style={styles.seccion}>Información</Text>
+        <View style={styles.grupo}>
+          <TouchableOpacity style={styles.fila} onPress={() => Linking.openURL("https://capitaliaapp.com/privacidad")}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={colores.texto} style={styles.filaIcono} />
+            <Text style={styles.filaTexto}>Política de privacidad</Text>
+            <Ionicons name="open-outline" size={18} color={colores.iconoTenue} />
+          </TouchableOpacity>
+          <View style={styles.separadorFila} />
+          <TouchableOpacity style={styles.fila} onPress={() => Linking.openURL("mailto:soporte@capitaliaapp.com")}>
+            <Ionicons name="mail-outline" size={18} color={colores.texto} style={styles.filaIcono} />
+            <Text style={styles.filaTexto}>Escribir a soporte</Text>
+            <Ionicons name="open-outline" size={18} color={colores.iconoTenue} />
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={[styles.grupo, styles.fila, styles.cerrarSesion]} onPress={confirmarCierre}>
           <Ionicons name="log-out-outline" size={20} color={colores.peligro} style={styles.filaIcono} />
           <Text style={[styles.filaTexto, styles.cerrarSesionTexto]}>Cerrar sesión</Text>

@@ -38,7 +38,7 @@ const main = async () => {
     const datos = await descargarRespaldo(nombre)
     console.log(
         `${nombre} (creado ${datos.creado}): ${datos.usuarios.length} usuarios, ${datos.deudores.length} deudores, ` +
-            `${datos.prestamos.length} préstamos, ${datos.cuotas.length} cuotas, ${datos.documentos.length} documentos`
+            `${datos.prestamos.length} préstamos, ${datos.cuotas.length} cuotas, ${datos.documentos.length} documentos, ${datos.abonos?.length ?? 0} abonos`
     )
     console.log('ATENCION: se borrará todo lo que hay ahora en la base de datos y se reemplazará por este respaldo.')
     if ((await preguntar('Escribe RESTAURAR para continuar: ')).trim() !== 'RESTAURAR') {

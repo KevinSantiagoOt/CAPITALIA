@@ -6,3 +6,10 @@ export const iniciales = (nombre: string) =>
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join("");
+
+// Para buscar sin importar tildes ni mayúsculas: "Maria" encuentra a "María López"
+// (NFD separa cada tilde de su letra, y el rango \u0300-\u036f son esas tildes sueltas)
+const normalizar = (texto: string) =>
+  texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export const coincide = (texto: string, busqueda: string) => normalizar(texto).includes(normalizar(busqueda));

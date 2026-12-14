@@ -18,7 +18,7 @@ const main = async () => {
     await subirRespaldo(`respaldo-${hoy}`, datos)
     console.log(
         `Respaldo respaldo-${hoy} subido: ${datos.usuarios.length} usuarios, ${datos.deudores.length} deudores, ` +
-            `${datos.prestamos.length} préstamos, ${datos.cuotas.length} cuotas, ${datos.documentos.length} documentos`
+            `${datos.prestamos.length} préstamos, ${datos.cuotas.length} cuotas, ${datos.documentos.length} documentos, ${datos.abonos?.length ?? 0} abonos`
     )
 
     const sobran = seleccionarParaBorrar(await listarRespaldos(), hoy)

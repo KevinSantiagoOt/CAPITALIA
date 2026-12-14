@@ -2,10 +2,11 @@ import crypto from "crypto"
 import prisma from "../lib/prisma"
 import { enviarCorreo, correoConCodigo } from "../lib/correo"
 
-// CODIGOS DE 6 DIGITOS POR CORREO (crear cuenta y recuperar contraseña)
+// CODIGOS DE 6 DIGITOS POR CORREO (crear cuenta, recuperar contraseña y cambiarla desde Ajustes)
 // Se guarda solo un resumen cifrado del código (con JWT_SECRET de sal): ni con la base de datos
 // se puede leer. Vence a los 15 minutos, admite 5 intentos y solo vale el último enviado
-export type TipoCodigo = "verificar" | "recuperar"
+// "cambiar": cambiar la contraseña desde Ajustes, con la sesión abierta
+export type TipoCodigo = "verificar" | "recuperar" | "cambiar"
 
 const MINUTOS_VIGENCIA = 15
 const MAX_INTENTOS = 5
@@ -14,6 +15,7 @@ const SEGUNDOS_ENTRE_ENVIOS = 60
 const MOTIVO: Record<TipoCodigo, { asunto: string; texto: string }> = {
     verificar: { asunto: "Tu código para crear la cuenta", texto: "Escribe este código en la app para terminar de crear tu cuenta de Capitalia." },
     recuperar: { asunto: "Tu código para cambiar la contraseña", texto: "Escribe este código en la app para crear una contraseña nueva." },
+    cambiar: { asunto: "Tu código para cambiar la contraseña", texto: "Escribe este código en la app para confirmar que eres tú y cambiar tu contraseña." },
 }
 
 const resumir = (codigo: string) =>

@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   ScrollView,
   RefreshControl,
@@ -18,6 +17,8 @@ import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { useBarraClara } from "@/theme/barra-estado";
 import { numerosMontos } from "@/theme/fuentes";
+import { saldoPendiente } from "@/utils/abonos";
+import { Bloque } from "@/components/esqueleto";
 import { reprogramarRecordatorios, pedirPermiso, notificacionesActivadas } from "@/services/notificaciones";
 
 type CuotaVencida = {
@@ -53,6 +54,7 @@ type PrestamoActivo = {
   fechaFinPlazo: string | null;
   capitalDevuelto: string | null;
   deudor?: { nombre: string };
+  abonos?: { monto: string }[]; // préstamos sin interés
 };
 
 export default function HomeScreen() {
@@ -137,7 +139,7 @@ export default function HomeScreen() {
   // Si ya devolvió el capital, ese préstamo solo debe cuotas: no cuenta como capital afuera
   const capitalPrestado = activos
     .filter((p) => !p.capitalDevuelto)
-    .reduce((sum, p) => sum + Number(p.montoCapital), 0);
+    .reduce((sum, p) => sum + saldoPendiente(p), 0); // sin interés: solo lo que falta por abonar
   const plazosVencidos = activos.filter((p) => {
     const plazo = estadoPlazo(p);
     return plazo === "vencido" || plazo === "hoy";
@@ -191,10 +193,31 @@ export default function HomeScreen() {
     </TouchableOpacity>
   );
 
+  // Mientras carga: la misma forma de la pantalla con bloques que "respiran" (esqueleto)
   if (loading) {
+    const tarjetaVacia = (
+      <View style={styles.tarjeta}>
+        <Bloque style={{ width: 38, height: 38, borderRadius: 19 }} />
+        <Bloque style={{ height: 12, width: "70%", marginTop: 14 }} />
+        <Bloque style={{ height: 20, width: "85%", marginTop: 8 }} />
+        <Bloque style={{ height: 10, width: "50%", marginTop: 8 }} />
+      </View>
+    );
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ActivityIndicator size="large" color={colores.sobreBanda} style={{ marginTop: 40 }} />
+      <SafeAreaView style={styles.container} edges={["top"]} accessibilityLabel="Cargando">
+        <View style={styles.banda}>
+          <Text style={styles.marca}>Capitalia</Text>
+          <Bloque sobreOscuro style={{ height: 14, width: 160, marginTop: 10 }} />
+          <Bloque sobreOscuro style={{ height: 12, width: 110, marginTop: 28 }} />
+          <Bloque sobreOscuro style={{ height: 36, width: 220, marginTop: 10, borderRadius: 10 }} />
+        </View>
+        <View style={[styles.hoja, { flex: 1 }]}>
+          <Text style={styles.hojaTitulo}>Así van tus préstamos</Text>
+          <View style={styles.cuadricula}>
+            <View style={styles.fila}>{tarjetaVacia}{tarjetaVacia}</View>
+            <View style={styles.fila}>{tarjetaVacia}{tarjetaVacia}</View>
+          </View>
+        </View>
       </SafeAreaView>
     );
   }

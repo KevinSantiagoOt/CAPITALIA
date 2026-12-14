@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
@@ -15,6 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/services/api";
 import { estadoVencimiento, diasHasta } from "@/utils/fechas";
 import { iniciales } from "@/utils/texto";
+import Vacio from "@/components/vacio";
+import { EsqueletoLista } from "@/components/esqueleto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { useBarraClara } from "@/theme/barra-estado";
@@ -125,7 +126,7 @@ export default function CuotasScreen() {
 
       <View style={styles.hoja}>
         {loading ? (
-          <ActivityIndicator size="large" style={{ marginTop: 40 }} />
+          <EsqueletoLista cantidad={5} conMonto={false} />
         ) : (
           <FlatList
             data={cuotas}
@@ -145,9 +146,11 @@ export default function CuotasScreen() {
               ) : undefined
             }
             ListEmptyComponent={
-              <Text style={styles.vacio}>
-                {esVencidas ? "No hay cuotas vencidas" : "No hay cuotas por cobrar este mes"}
-              </Text>
+              esVencidas ? (
+                <Vacio icono="checkmark-circle-outline" titulo="Todo al día" texto="No tienes cuotas vencidas sin pagar." />
+              ) : (
+                <Vacio icono="calendar-outline" titulo="Nada por cobrar este mes" texto="No quedan cuotas pendientes de aquí a fin de mes." />
+              )
             }
           />
         )}
@@ -214,5 +217,4 @@ const crearEstilos = (c: Colores) =>
     fecha: { fontSize: 13, fontWeight: "600", marginTop: 2 },
     monto: { fontSize: 16, fontWeight: "bold", fontVariant: numerosMontos, color: c.texto },
 
-    vacio: { textAlign: "center", marginTop: 40, color: c.textoTenue },
   });

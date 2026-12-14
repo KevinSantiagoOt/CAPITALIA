@@ -19,6 +19,8 @@ import { numerosMontos } from "@/theme/fuentes";
 import { estadoVencimiento, estadoPlazo, diasHasta, aTextoFecha } from "@/utils/fechas";
 import Letras, { Documento } from "@/components/letras";
 import FechaPago from "@/components/fecha-pago";
+import AbonoForm from "@/components/abono-form";
+import { desdeTextoFecha } from "@/components/prestamo-form";
 import { reprogramarRecordatorios } from "@/services/notificaciones";
 
 type Cuota = {
@@ -42,7 +44,10 @@ type PrestamoDetalle = {
   };
   cuotas: Cuota[];
   documentos: Documento[];
+  abonos?: Abono[]; // préstamos sin interés: del más reciente al más viejo
 };
+
+type Abono = { id: string; monto: string; fecha: string };
 
 export default function DetallePrestamoScreen() {
   const { colores } = useTema();
@@ -55,6 +60,8 @@ export default function DetallePrestamoScreen() {
   const [actualizandoCuota, setActualizandoCuota] = useState<string | null>(null);
   // Cuota a la que se le está eligiendo "Otra fecha" de pago (abre el calendario)
   const [cuotaOtraFecha, setCuotaOtraFecha] = useState<Cuota | null>(null);
+  // Préstamos sin interés: hoja para registrar un abono
+  const [abonoAbierto, setAbonoAbierto] = useState(false);
 
   const cargarPrestamo = useCallback(async () => {
     try {
@@ -159,6 +166,17 @@ export default function DetallePrestamoScreen() {
       }
     };
 
+    // Sin interés: lo que confirma es que pagó lo que le faltaba (el saldo, descontando abonos)
+    if (Number(prestamo.tasaInteres) === 0) {
+      const abonado = (prestamo.abonos ?? []).reduce((suma, a) => suma + Number(a.monto), 0);
+      const debe = Number(prestamo.montoCapital) - abonado;
+      Alert.alert("Pagó todo", `¿Confirmas que ${prestamo.deudor.nombre} te pagó todo lo que debía (${formatearMonto(String(debe))})?`, [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Sí, pagó todo", onPress: () => enviar(false) },
+      ]);
+      return;
+    }
+
     // Sin cuotas vencidas: solo confirmar
     if (vencidas.length === 0) {
       Alert.alert(
@@ -212,15 +230,21 @@ export default function DetallePrestamoScreen() {
   const eliminar = () => {
     if (!prestamo) return;
 
+    // Solo se mencionan las cuotas si el préstamo tiene (los sin interés no tienen)
+    const totalCuotas = prestamo.cuotas.length;
     const pagadas = prestamo.cuotas.filter((c) => c.pagado).length;
-    const avisoPagadas =
-      pagadas > 0
-        ? ` Ya tiene ${pagadas} cuota${pagadas > 1 ? "s" : ""} pagada${pagadas > 1 ? "s" : ""}: ese registro también se perderá.`
-        : "";
+    const avisos: string[] = [];
+    if (totalCuotas > 0) {
+      avisos.push(`Se borrarán sus ${totalCuotas} cuota${totalCuotas > 1 ? "s" : ""}.`);
+      if (pagadas > 0) {
+        avisos.push(`Ya tiene ${pagadas} cuota${pagadas > 1 ? "s" : ""} pagada${pagadas > 1 ? "s" : ""}: ese registro también se perderá.`);
+      }
+    }
+    const detalle = avisos.length > 0 ? `\n\n${avisos.join(" ")}` : "";
 
     Alert.alert(
       "Eliminar préstamo",
-      `¿Seguro que quieres eliminar el préstamo de ${formatearMonto(prestamo.montoCapital)} a ${prestamo.deudor.nombre}?\n\nSe borrarán sus ${prestamo.cuotas.length} cuotas.${avisoPagadas}`,
+      `¿Seguro que quieres eliminar el préstamo de ${formatearMonto(prestamo.montoCapital)} a ${prestamo.deudor.nombre}?${detalle}`,
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -230,7 +254,7 @@ export default function DetallePrestamoScreen() {
             try {
               await api(`/api/prestamos/${prestamo.id}`, { method: "DELETE" });
               reprogramarRecordatorios();
-              Alert.alert("Préstamo eliminado", "El préstamo y sus cuotas fueron eliminados.", [
+              Alert.alert("Préstamo eliminado", totalCuotas === 0 ? "El préstamo fue eliminado." : "El préstamo y sus cuotas fueron eliminados.", [
                 { text: "OK", onPress: () => router.back() },
               ]);
             } catch (error) {
@@ -284,6 +308,30 @@ export default function DetallePrestamoScreen() {
   const sinInteres = Number(prestamo.tasaInteres) === 0;
   const pendienteSinInteres = sinInteres && prestamo.estado === "activo" && !prestamo.capitalDevuelto;
   const diasPrestado = -diasHasta(prestamo.fechaInicio);
+  const abonos = prestamo.abonos ?? [];
+  const totalAbonado = abonos.reduce((suma, a) => suma + Number(a.monto), 0);
+  const saldo = Number(prestamo.montoCapital) - totalAbonado;
+  const avancePago = Number(prestamo.montoCapital) > 0 ? totalAbonado / Number(prestamo.montoCapital) : 0;
+
+  // Borrar un abono registrado por error (si había cerrado el préstamo, el backend lo reabre)
+  const eliminarAbono = (abono: Abono) => {
+    Alert.alert("Eliminar abono", `¿Eliminar el abono de ${formatearMonto(abono.monto)} del ${formatearFecha(abono.fecha)}?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await api(`/api/abonos/${abono.id}`, { method: "DELETE" });
+            await cargarPrestamo();
+            reprogramarRecordatorios();
+          } catch (error) {
+            Alert.alert("Error", error instanceof Error ? error.message : "No se pudo eliminar el abono");
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -348,20 +396,31 @@ export default function DetallePrestamoScreen() {
           </View>
         )}
 
-        {/* Sin interés: la pregunta de siempre (el recordatorio de cada 15 días abre esta pantalla).
-            Si el plazo ya venció, el aviso de arriba ya tiene el botón de "Devolvió el capital" */}
-        {pendienteSinInteres && plazo !== "vencido" && plazo !== "hoy" && (
+        {/* Sin interés: cuánto debe todavía, registrar un abono o marcar que pagó todo
+            (el recordatorio de cada 15 días abre esta pantalla) */}
+        {pendienteSinInteres && (
           <View style={[styles.aviso, styles.avisoSinInteres]}>
             <Text style={styles.avisoSinInteresTitulo}>
               Préstamo sin interés desde el {formatearFecha(prestamo.fechaInicio)}
-              {diasPrestado > 0 ? ` (hace ${diasPrestado} día${diasPrestado !== 1 ? "s" : ""})` : ""}.
+              {diasPrestado > 0 ? ` (hace ${diasPrestado} día${diasPrestado !== 1 ? "s" : ""})` : ""}
             </Text>
-            <Text style={styles.avisoPlazoTexto}>
-              ¿Ya te devolvió los {formatearMonto(prestamo.montoCapital)}?
+            <Text style={styles.saldoLabel}>Saldo pendiente</Text>
+            <Text style={styles.saldoMonto}>{formatearMonto(String(saldo))}</Text>
+            <Text style={styles.saldoDetalle}>
+              de {formatearMonto(prestamo.montoCapital)}
+              {totalAbonado > 0 ? ` · ya abonó ${formatearMonto(String(totalAbonado))}` : ""}
             </Text>
-            <TouchableOpacity style={styles.botonDevolvio} onPress={cerrar}>
-              <Text style={styles.botonDevolvioTexto}>Ya me lo devolvió</Text>
-            </TouchableOpacity>
+            <View style={styles.barraFondo}>
+              <View style={[styles.barraRelleno, { width: `${Math.round(avancePago * 100)}%` }]} />
+            </View>
+            <View style={styles.botonesAbono}>
+              <TouchableOpacity style={[styles.botonDevolvio, { flex: 1 }]} onPress={() => setAbonoAbierto(true)}>
+                <Text style={styles.botonDevolvioTexto}>Registrar abono</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.botonExtender, { flex: 1, marginTop: 0 }]} onPress={cerrar}>
+                <Text style={styles.botonExtenderTexto}>Pagó todo</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -414,6 +473,29 @@ export default function DetallePrestamoScreen() {
         </View>
 
         <Letras prestamoId={prestamo.id} documentos={prestamo.documentos} onCambio={cargarPrestamo} />
+
+        {/* Abonos (préstamos sin interés): tocar uno permite eliminarlo si se registró por error */}
+        {sinInteres && abonos.length > 0 && (
+          <>
+            <View style={styles.seccionFila}>
+              <Text style={styles.seccionTitulo}>Abonos</Text>
+              <Text style={styles.seccionDetalle}>
+                {abonos.length} abono{abonos.length !== 1 ? "s" : ""} · {formatearMonto(String(totalAbonado))}
+              </Text>
+            </View>
+            {abonos.map((abono) => (
+              <TouchableOpacity key={abono.id} style={styles.cuotaRow} onPress={() => eliminarAbono(abono)}>
+                <View style={[styles.cuotaCirculo, { backgroundColor: colores.exitoSuave }]}>
+                  <Ionicons name="cash-outline" size={20} color={colores.exito} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cuotaMonto}>{formatearMonto(abono.monto)}</Text>
+                  <Text style={styles.cuotaFecha}>Abonó el {formatearFecha(abono.fecha)}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
 
         {/* Un préstamo sin interés no tiene cuotas (salvo las pagadas de cuando sí cobraba) */}
         {(!sinInteres || prestamo.cuotas.length > 0) && (
@@ -489,6 +571,21 @@ export default function DetallePrestamoScreen() {
         })}
       </ScrollView>
 
+      {/* Hoja para registrar un abono (préstamos sin interés) */}
+      <AbonoForm
+        visible={abonoAbierto}
+        prestamoId={prestamo.id}
+        saldo={saldo}
+        fechaInicio={desdeTextoFecha(prestamo.fechaInicio)}
+        onCerrar={() => setAbonoAbierto(false)}
+        onGuardado={async ({ cerrado }) => {
+          setAbonoAbierto(false);
+          await cargarPrestamo();
+          reprogramarRecordatorios(); // si quedó pagado, deja de recordar
+          if (cerrado) Alert.alert("Préstamo pagado", `${prestamo.deudor.nombre} terminó de pagar. El préstamo quedó cerrado.`);
+        }}
+      />
+
       {/* Calendario para "Otra fecha" al marcar una cuota como pagada */}
       <FechaPago
         visible={cuotaOtraFecha !== null}
@@ -558,7 +655,13 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   avisoPlazo: { backgroundColor: c.peligroSuave, padding: 14 },
   avisoPlazoTitulo: { color: c.peligro, fontWeight: "bold", fontSize: 15 },
   avisoSinInteres: { backgroundColor: c.primarioSuave, padding: 14 },
-  avisoSinInteresTitulo: { color: c.primario, fontWeight: "bold", fontSize: 15 },
+  avisoSinInteresTitulo: { color: c.primario, fontWeight: "600", fontSize: 13 },
+  saldoLabel: { color: c.textoSecundario, fontSize: 13, marginTop: 12 },
+  saldoMonto: { color: c.texto, fontSize: 28, fontWeight: "bold", fontVariant: numerosMontos, marginTop: 2 },
+  saldoDetalle: { color: c.textoSecundario, fontSize: 13, marginTop: 2 },
+  barraFondo: { height: 8, borderRadius: 4, backgroundColor: c.hoja, marginTop: 12, overflow: "hidden" },
+  barraRelleno: { height: 8, borderRadius: 4, backgroundColor: c.exito },
+  botonesAbono: { flexDirection: "row", gap: 10, marginTop: 14 },
   avisoPlazoTexto: { color: c.texto, marginTop: 4, marginBottom: 12 },
   botonDevolvio: { backgroundColor: c.exito, padding: 12, borderRadius: 10, alignItems: "center" },
   botonDevolvioTexto: { color: c.sobrePrimario, fontWeight: "bold" },

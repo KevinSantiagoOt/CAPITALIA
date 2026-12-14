@@ -1,0 +1,88 @@
+/* SITIO DE CAPITALIA (capitaliaapp.com)
+   Mismos colores de la app: la banda oscura, el azul de los botones y la hoja clara.
+   Sin fuentes externas: usa la letra del sistema, que carga al instante */
+:root {
+  --banda: #111111;
+  --sobre-banda: #ffffff;
+  --sobre-banda-tenue: #9ca3af;
+  --hoja: #ffffff;
+  --fondo: #f4f5f7;
+  --texto: #111827;
+  --texto-2: #4b5563;
+  --tenue: #6b7280;
+  --borde: #e5e7eb;
+  --acento: #2563eb;
+  --acento-suave: #dbeafe;
+  --letra: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --banda: #000000;
+    --hoja: #121214;
+    --fondo: #0b0b0d;
+    --texto: #f4f4f5;
+    --texto-2: #c4c4c8;
+    --tenue: #a1a1aa;
+    --borde: #2a2a2e;
+    --acento: #3b82f6;
+    --acento-suave: rgba(59, 130, 246, 0.16);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--letra);
+  background: var(--fondo);
+  color: var(--texto);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--acento); }
+
+/* BANDA OSCURA DE ARRIBA */
+.banda {
+  background: var(--banda);
+  color: var(--sobre-banda);
+  padding: 20px max(20px, env(safe-area-inset-left)) 56px;
+}
+.banda-interior { max-width: 760px; margin: 0 auto; }
+.marca { display: flex; align-items: center; gap: 12px; color: var(--sobre-banda); text-decoration: none; }
+.marca img { width: 40px; height: 40px; border-radius: 10px; }
+.marca span { font-weight: 800; letter-spacing: 0.18em; font-size: 15px; }
+.banda h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 36px 0 8px; text-wrap: balance; }
+.banda p { color: var(--sobre-banda-tenue); margin: 0; max-width: 56ch; }
+
+/* HOJA REDONDEADA QUE SUBE SOBRE LA BANDA */
+.hoja {
+  background: var(--hoja);
+  border-radius: 28px 28px 0 0;
+  margin-top: -28px;
+  padding: 36px max(20px, env(safe-area-inset-left)) 56px;
+  min-height: 60vh;
+}
+.contenido { max-width: 760px; margin: 0 auto; }
+.contenido h2 { font-size: 20px; margin: 36px 0 8px; }
+.contenido h2:first-child { margin-top: 0; }
+.contenido p, .contenido li { color: var(--texto-2); max-width: 68ch; }
+.contenido ul, .contenido ol { padding-left: 22px; }
+.actualizado { color: var(--tenue); font-size: 14px; }
+
+/* TARJETAS (inicio) */
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 24px 0; }
+.tarjeta { border: 1px solid var(--borde); border-radius: 16px; padding: 18px; }
+.tarjeta h3 { margin: 0 0 6px; font-size: 16px; }
+.tarjeta p { margin: 0; font-size: 15px; }
+
+.aviso {
+  background: var(--acento-suave);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin: 20px 0;
+}
+.aviso p { margin: 0; color: var(--texto); }
+
+/* PIE */
+.pie { border-top: 1px solid var(--borde); margin-top: 48px; padding-top: 20px; font-size: 14px; color: var(--tenue); }
+.pie nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 8px; }
