@@ -3,6 +3,8 @@ import { TextInput } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { apiPublica, iniciarSesion, Sesion } from "@/services/api";
 import { PantallaAcceso, Campo, MensajeError, MensajeInfo, BotonPrincipal, Enlace, Separador } from "@/components/acceso";
+import ReglasPassword from "@/components/reglas-password";
+import { passwordSegura } from "@/utils/password";
 
 const ESPERA_REENVIO = 60; // segundos: el backend no envía otro código antes
 
@@ -52,7 +54,7 @@ export default function RecuperarScreen() {
   // PASO 2: código y contraseña nueva
   const cambiar = async () => {
     if (codigo.length !== 6) return setError("Escribe los 6 números del código.");
-    if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
+    if (!passwordSegura(password)) return setError("A la contraseña le falta cumplir alguna regla.");
     if (password !== confirmar) return setError("Las contraseñas no coinciden.");
     setError("");
     setCargando(true);
@@ -112,7 +114,7 @@ export default function RecuperarScreen() {
         ref={passwordRef}
         etiqueta="Contraseña nueva"
         clave
-        placeholder="Mínimo 8 caracteres"
+        placeholder="Crea una contraseña segura"
         value={password}
         onChangeText={(t) => { setPassword(t); setError(""); }}
         textContentType="newPassword"
@@ -127,11 +129,13 @@ export default function RecuperarScreen() {
         placeholder="Escríbela otra vez"
         value={confirmar}
         onChangeText={(t) => { setConfirmar(t); setError(""); }}
+        conError={confirmar.length > 0 && confirmar !== password}
         textContentType="newPassword"
         autoComplete="new-password"
         returnKeyType="go"
         onSubmitEditing={cambiar}
       />
+      <ReglasPassword password={password} confirmar={confirmar} />
 
       <MensajeError texto={error} />
       <Enlace

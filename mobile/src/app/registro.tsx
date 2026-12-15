@@ -2,13 +2,20 @@ import React, { useState, useRef } from "react";
 import { TextInput } from "react-native";
 import { router } from "expo-router";
 import { apiPublica } from "@/services/api";
-import { PantallaAcceso, Campo, MensajeError, BotonPrincipal, Enlace, Separador } from "@/components/acceso";
+import { PantallaAcceso, Campo, MensajeError, AvisoCampo, AvisoLegal, BotonPrincipal, Enlace, Separador } from "@/components/acceso";
+import ReglasPassword from "@/components/reglas-password";
+import { passwordSegura } from "@/utils/password";
+
+const correoValido = (correo: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
 
 // CREAR CUENTA: nombre, correo y contraseña. El backend envía un código al correo
-// y esta pantalla lleva a "Confirma tu correo"
+// y esta pantalla lleva a "Confirma tu correo".
+// Los campos se revisan mientras se escribe: el correo al salir del campo (para no regañar a mitad
+// de escribirlo) y la contraseña con la lista de reglas, que se van marcando en verde
 export default function RegistroScreen() {
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
+  const [emailTocado, setEmailTocado] = useState(false); // ya salió del campo una vez
   const [password, setPassword] = useState("");
   const [confirmar, setConfirmar] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -17,11 +24,14 @@ export default function RegistroScreen() {
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const confirmarRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
+  const correo = email.trim().toLowerCase();
+  const errorCorreo = emailTocado && correo !== "" && !correoValido(correo) ? "Revisa el correo, debe ser como nombre@gmail.com" : "";
+  const noCoinciden = confirmar.length > 0 && confirmar !== password;
+
   const crear = async () => {
-    const correo = email.trim().toLowerCase();
     if (!nombre.trim() || !correo || !password) return setError("Completa todos los campos.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return setError("El correo no es válido.");
-    if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
+    if (!correoValido(correo)) { setEmailTocado(true); return setError("El correo no es válido."); }
+    if (!passwordSegura(password)) return setError("A la contraseña le falta cumplir alguna regla.");
     if (password !== confirmar) return setError("Las contraseñas no coinciden.");
 
     setError("");
@@ -62,17 +72,21 @@ export default function RegistroScreen() {
         placeholder="tucorreo@ejemplo.com"
         value={email}
         onChangeText={(t) => { setEmail(t); setError(""); }}
+        onBlur={() => setEmailTocado(true)}
+        conError={errorCorreo !== ""}
         keyboardType="email-address"
         textContentType="emailAddress"
         autoComplete="email"
         returnKeyType="next"
+        maxLength={150}
         onSubmitEditing={() => passwordRef.current?.focus()}
       />
+      <AvisoCampo texto={errorCorreo} />
       <Campo
         ref={passwordRef}
         etiqueta="Contraseña"
         clave
-        placeholder="Mínimo 8 caracteres"
+        placeholder="Crea una contraseña segura"
         value={password}
         onChangeText={(t) => { setPassword(t); setError(""); }}
         textContentType="newPassword"
@@ -87,15 +101,18 @@ export default function RegistroScreen() {
         placeholder="Escríbela otra vez"
         value={confirmar}
         onChangeText={(t) => { setConfirmar(t); setError(""); }}
+        conError={noCoinciden}
         textContentType="newPassword"
         autoComplete="new-password"
         returnKeyType="go"
         onSubmitEditing={crear}
       />
+      <ReglasPassword password={password} confirmar={confirmar} />
 
       <MensajeError texto={error} />
       <Separador />
 
+      <AvisoLegal />
       <BotonPrincipal texto="Crear cuenta" onPress={crear} cargando={cargando} />
       <Enlace previo="¿Ya tienes cuenta?" texto="Ingresar" onPress={() => router.back()} />
     </PantallaAcceso>

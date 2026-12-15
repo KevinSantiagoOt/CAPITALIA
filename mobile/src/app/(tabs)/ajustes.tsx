@@ -158,6 +158,12 @@ export default function AjustesScreen() {
             <Ionicons name="open-outline" size={18} color={colores.iconoTenue} />
           </TouchableOpacity>
           <View style={styles.separadorFila} />
+          <TouchableOpacity style={styles.fila} onPress={() => Linking.openURL("https://capitaliaapp.com/terminos")}>
+            <Ionicons name="document-text-outline" size={18} color={colores.texto} style={styles.filaIcono} />
+            <Text style={styles.filaTexto}>Términos de uso</Text>
+            <Ionicons name="open-outline" size={18} color={colores.iconoTenue} />
+          </TouchableOpacity>
+          <View style={styles.separadorFila} />
           <TouchableOpacity style={styles.fila} onPress={() => Linking.openURL("mailto:soporte@capitaliaapp.com")}>
             <Ionicons name="mail-outline" size={18} color={colores.texto} style={styles.filaIcono} />
             <Text style={styles.filaTexto}>Escribir a soporte</Text>

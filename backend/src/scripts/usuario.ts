@@ -4,6 +4,7 @@
 // La contraseña se escribe aquí mismo y no se ve en pantalla.
 import readline from 'readline'
 import bcrypt from 'bcryptjs'
+import { passwordSegura, MENSAJE_PASSWORD } from '../lib/password'
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
@@ -28,9 +29,9 @@ const preguntarOculto = (texto: string) =>
 
 const pedirPassword = async () => {
   while (true) {
-    const password = await preguntarOculto('Contraseña nueva (mínimo 8 caracteres): ')
-    if (password.length < 8) {
-      console.log('Muy corta, intenta de nuevo.')
+    const password = await preguntarOculto('Contraseña nueva (mínimo 8 caracteres, una mayúscula, un número y un símbolo): ')
+    if (!passwordSegura(password)) {
+      console.log(MENSAJE_PASSWORD + '. Intenta de nuevo.')
       continue
     }
     const repetida = await preguntarOculto('Repítela: ')

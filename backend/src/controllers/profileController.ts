@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs"
 import prisma from "../lib/prisma"
 import { firmarToken } from "../lib/token"
 import { borrarArchivosDePrestamos } from "./documentController"
+import { passwordSegura, MENSAJE_PASSWORD } from "../lib/password"
 import { enviarCodigo, comprobarCodigo } from "../services/codigoService"
 
 // VER MI PERFIL (nunca devuelve la contraseña)
@@ -105,8 +106,8 @@ export const changePassword = async (req: Request, res: Response) => {
         const usuarioId = res.locals.usuarioId as string
         const { actual, codigo, nueva } = req.body
 
-        if (typeof nueva !== "string" || nueva.length < 8 || Buffer.byteLength(nueva) > 72) {
-            return res.status(400).json({ message: "La nueva contraseña debe tener entre 8 y 72 caracteres" })
+        if (!passwordSegura(nueva)) {
+            return res.status(400).json({ message: MENSAJE_PASSWORD })
         }
 
         const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } })

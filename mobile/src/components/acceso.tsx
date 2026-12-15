@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   Platform,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -99,6 +100,13 @@ export const Campo = forwardRef<React.ComponentRef<typeof TextInput>, PropsCampo
   );
 });
 
+// AVISO PEQUEÑO DEBAJO DE UN CAMPO, mientras se escribe (no muestra nada si está vacío)
+export function AvisoCampo({ texto }: { texto: string }) {
+  const { c } = useEstilos();
+  if (!texto) return null;
+  return <Text style={{ color: c.peligro, fontSize: 13, marginTop: 6 }}>{texto}</Text>;
+}
+
 // MENSAJE DE ERROR EN ROJO (no muestra nada si está vacío)
 export function MensajeError({ texto }: { texto: string }) {
   const { c, styles } = useEstilos();
@@ -155,6 +163,19 @@ export function Enlace({
         <Text style={deshabilitado ? styles.enlacePrevio : styles.enlaceAccion}>{texto}</Text>
       </Text>
     </TouchableOpacity>
+  );
+}
+
+// AVISO LEGAL DE CREAR CUENTA: al registrarse acepta los términos y la política (abren la página web)
+export function AvisoLegal() {
+  const { styles } = useEstilos();
+  return (
+    <Text style={[styles.enlaceTexto, styles.enlacePrevio, { fontSize: 13, lineHeight: 19, marginBottom: 12 }]}>
+      Al crear tu cuenta aceptas los{" "}
+      <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/terminos")}>Términos de uso</Text>
+      {" "}y la{" "}
+      <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/privacidad")}>Política de privacidad</Text>.
+    </Text>
   );
 }
 

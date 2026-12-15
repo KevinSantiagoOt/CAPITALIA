@@ -17,6 +17,8 @@ import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { crearEstilosFormulario } from "@/theme/formulario";
 import { useBarraClara } from "@/theme/barra-estado";
+import ReglasPassword from "@/components/reglas-password";
+import { passwordSegura } from "@/utils/password";
 
 const ESPERA_REENVIO = 60; // segundos: el backend no envía otro código antes
 
@@ -65,7 +67,7 @@ export default function ContrasenaScreen() {
 
   const guardar = async () => {
     if (codigo.length !== 6) return Alert.alert("Falta el código", "Escribe los 6 números que te llegaron al correo");
-    if (nueva.length < 8) return Alert.alert("Contraseña muy corta", "La nueva contraseña debe tener al menos 8 caracteres");
+    if (!passwordSegura(nueva)) return Alert.alert("Contraseña poco segura", "A la nueva contraseña le falta cumplir alguna de las reglas");
     if (nueva !== confirmar) return Alert.alert("No coinciden", "La nueva contraseña y la confirmación no son iguales");
 
     setCargando(true);
@@ -130,11 +132,20 @@ export default function ContrasenaScreen() {
               </TouchableOpacity>
 
               <Text style={styles.label}>Nueva contraseña</Text>
-              <TextInput style={styles.input} value={nueva} onChangeText={setNueva} secureTextEntry autoCapitalize="none" />
-              <Text style={styles.ayuda}>Mínimo 8 caracteres.</Text>
+              <TextInput style={styles.input} value={nueva} onChangeText={setNueva} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="newPassword" autoComplete="new-password" />
 
               <Text style={styles.label}>Confirmar nueva contraseña</Text>
-              <TextInput style={styles.input} value={confirmar} onChangeText={setConfirmar} secureTextEntry autoCapitalize="none" />
+              <TextInput
+                style={[styles.input, confirmar.length > 0 && confirmar !== nueva && { borderColor: colores.peligro }]}
+                value={confirmar}
+                onChangeText={setConfirmar}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="newPassword"
+                autoComplete="new-password"
+              />
+              <ReglasPassword password={nueva} confirmar={confirmar} />
 
               <TouchableOpacity style={styles.boton} onPress={guardar} disabled={cargando}>
                 {cargando ? <ActivityIndicator color={colores.sobrePrimario} /> : <Text style={styles.botonTexto}>Cambiar contraseña</Text>}

@@ -1,4 +1,4 @@
-import express from 'express'
+import express, { NextFunction, Request, Response } from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
@@ -20,7 +20,9 @@ app.set('trust proxy', 1)
 
 // Cabeceras de seguridad estándar (helmet) y cuerpo JSON de máximo 100 KB
 app.use(helmet())
-app.use(cors())
+// CORS cerrado: la app del celular no lo necesita (solo aplica a navegadores) y así ninguna página web
+// puede llamar a la API desde el navegador de alguien
+app.use(cors({ origin: false }))
 app.use(express.json({ limit: '100kb' }))
 
 // Límite general por conexión: frena a quien golpee la API miles de veces (subiría el gasto
@@ -48,6 +50,21 @@ app.use('/api', installmentRoutes)
 app.use('/api', documentRoutes)
 app.use('/api', profileRoutes)
 app.use('/api', abonoRoutes)
+
+// Cualquier ruta que no existe (/admin, /.env, /wp-login.php...) responde lo mismo, en JSON
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ message: 'No encontrado' })
+})
+
+// Errores que no atrapó ningún controlador (JSON mal formado, cuerpo muy grande...):
+// se responde en JSON y sin detalles internos; el detalle solo queda en el registro del servidor
+app.use((error: { status?: number; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  const status = typeof error.status === 'number' && error.status >= 400 && error.status < 500 ? error.status : 500
+  if (status === 500) console.error(error)
+  const message = error.type === 'entity.too.large' ? 'La información enviada es demasiado grande'
+    : status === 500 ? 'Error en el servidor' : 'Petición inválida'
+  res.status(status).json({ message })
+})
 
 const PORT = process.env.PORT || 3000
 

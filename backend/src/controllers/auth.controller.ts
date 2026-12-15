@@ -4,6 +4,7 @@ import prisma from '../lib/prisma'
 import { firmarToken } from '../lib/token'
 import { enviarCorreo, plantillaCorreo, escaparHtml } from '../lib/correo'
 import { enviarCodigo, comprobarCodigo } from '../services/codigoService'
+import { passwordSegura, MENSAJE_PASSWORD } from '../lib/password'
 
 // Hash de una contraseña cualquiera: si el correo no existe se compara contra este, así el login
 // tarda lo mismo y no se puede averiguar qué correos están registrados midiendo el tiempo
@@ -15,10 +16,6 @@ const MENSAJE_CODIGO_ENVIADO = 'Si el correo es correcto, te llegará un código
 // Los correos se guardan en minúsculas
 const leerEmail = (body: Record<string, unknown>) => String(body.email ?? '').trim().toLowerCase()
 const emailValido = (email: string) => email.length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-// bcrypt solo usa los primeros 72 bytes: más largo no aporta y se rechaza
-const passwordValida = (password: unknown): password is string =>
-  typeof password === 'string' && password.length >= 8 && Buffer.byteLength(password) <= 72
-
 const sesion = (usuario: { id: string; email: string; password: string; nombre: string }) =>
   ({ token: firmarToken(usuario), nombre: usuario.nombre, id: usuario.id })
 
@@ -60,7 +57,7 @@ export const registro = async (req: Request, res: Response) => {
 
     if (!nombre || nombre.length > 100) return res.status(400).json({ message: 'Escribe tu nombre (máximo 100 caracteres)' })
     if (!emailValido(email)) return res.status(400).json({ message: 'El correo no es válido' })
-    if (!passwordValida(password)) return res.status(400).json({ message: 'La contraseña debe tener entre 8 y 72 caracteres' })
+    if (!passwordSegura(password)) return res.status(400).json({ message: MENSAJE_PASSWORD })
 
     const existente = await prisma.usuario.findUnique({ where: { email } })
 
@@ -153,7 +150,7 @@ export const restablecerPassword = async (req: Request, res: Response) => {
     const email = leerEmail(req.body)
     const codigo = String(req.body.codigo ?? '').trim()
     const { password } = req.body
-    if (!passwordValida(password)) return res.status(400).json({ message: 'La contraseña debe tener entre 8 y 72 caracteres' })
+    if (!passwordSegura(password)) return res.status(400).json({ message: MENSAJE_PASSWORD })
 
     const usuario = await prisma.usuario.findUnique({ where: { email } })
     if (!usuario || !usuario.emailVerificado) {
