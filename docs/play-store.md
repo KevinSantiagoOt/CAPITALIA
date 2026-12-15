@@ -96,8 +96,8 @@ Las actualizaciones sin reinstalar siguen funcionando: `npm run publicar -- "men
 
 Google entra a la app para revisarla. Crear una cuenta con datos de ejemplo:
 
-1. En el PC (carpeta `backend`), con la base de datos de producción, o desde la Console de Railway: crear el usuario con `node dist/scripts/usuario.js` (ruta completa de node, ver CLAUDE.md). Correo sugerido: `revision@capitaliaapp.com` (crear esa dirección en Cloudflare Email Routing para que reenvíe al Gmail).
-2. Entrar con esa cuenta y registrar 2 o 3 deudores y préstamos **inventados**.
+1. En Cloudflare: capitaliaapp.com, Email, Email Routing, crear la dirección `revision` que reenvíe a appcalitalia@gmail.com.
+2. Correr `docs/cuenta-revision.js` (instrucciones al principio del archivo): `registrar`, `verificar <código que llega al Gmail>` y `poblar` (3 deudores inventados, cuotas pagadas y vencidas, un préstamo sin interés con abono). La contraseña queda en `docs/revision-clave.txt`.
 3. Poner el correo y la contraseña en Play Console (Acceso a la app).
 
 ## 6. Prueba cerrada (12 personas, 14 días)
