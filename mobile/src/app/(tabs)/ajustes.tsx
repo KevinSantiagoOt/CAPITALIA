@@ -152,6 +152,12 @@ export default function AjustesScreen() {
         {/* INFORMACIÓN: la política está en la página web (la Play Store pide poder verla desde la app) */}
         <Text style={styles.seccion}>Información</Text>
         <View style={styles.grupo}>
+          <TouchableOpacity style={styles.fila} onPress={() => router.push({ pathname: "/bienvenida", params: { desde: "ajustes" } })}>
+            <Ionicons name="help-circle-outline" size={18} color={colores.texto} style={styles.filaIcono} />
+            <Text style={styles.filaTexto}>Cómo funciona</Text>
+            <Ionicons name="chevron-forward" size={18} color={colores.iconoTenue} />
+          </TouchableOpacity>
+          <View style={styles.separadorFila} />
           <TouchableOpacity style={styles.fila} onPress={() => Linking.openURL("https://capitaliaapp.com/privacidad")}>
             <Ionicons name="shield-checkmark-outline" size={18} color={colores.texto} style={styles.filaIcono} />
             <Text style={styles.filaTexto}>Política de privacidad</Text>

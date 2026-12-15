@@ -29,7 +29,7 @@ export default function VerificarScreen() {
     try {
       const { status, data } = await apiPublica<Sesion & { message?: string }>("/api/auth/verificar", { email, codigo });
       if (status !== 200) throw new Error(data.message || "El código no es correcto.");
-      await iniciarSesion(data);
+      await iniciarSesion(data, "/bienvenida"); // cuenta nueva: primero la guía
     } catch (e) {
       setError(e instanceof Error ? e.message : "El código no es correcto.");
     } finally {

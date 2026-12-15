@@ -90,6 +90,32 @@ export const registro = async (req: Request, res: Response) => {
   }
 }
 
+// CORREO DE BIENVENIDA: se envía una sola vez, cuando la cuenta nueva confirma su correo
+const enviarBienvenida = (nombre: string, email: string) =>
+  enviarCorreo({
+    para: email,
+    asunto: 'Bienvenido a Capitalia',
+    texto:
+      `Hola, ${nombre}.\n\nTu cuenta de Capitalia ya está lista. Así empiezas:\n\n` +
+      `1. Registra a tus deudores: nombre, cédula y teléfono.\n` +
+      `2. Crea sus préstamos, con o sin interés. Si cobras interés, la app crea sola la cuota de cada mes.\n` +
+      `3. Marca los pagos y los abonos, y guarda la foto o el PDF de cada letra.\n` +
+      `4. Activa los recordatorios para que te avisemos antes de que venza cada cuota.\n\n` +
+      `Puedes volver a ver la guía cuando quieras en Ajustes, Cómo funciona.\n\n` +
+      `Si tienes dudas, responde este correo o escríbenos a soporte@capitaliaapp.com.\n\nCapitalia`,
+    html: plantillaCorreo(
+      `<p>Hola, ${escaparHtml(nombre)}.</p>` +
+      `<p>Tu cuenta de Capitalia ya está lista. Así empiezas:</p>` +
+      `<ol style="padding-left:20px;line-height:1.6">` +
+      `<li><strong>Registra a tus deudores:</strong> nombre, cédula y teléfono.</li>` +
+      `<li><strong>Crea sus préstamos</strong>, con o sin interés. Si cobras interés, la app crea sola la cuota de cada mes.</li>` +
+      `<li><strong>Marca los pagos y los abonos</strong>, y guarda la foto o el PDF de cada letra.</li>` +
+      `<li><strong>Activa los recordatorios</strong> para que te avisemos antes de que venza cada cuota.</li>` +
+      `</ol>` +
+      `<p>Puedes volver a ver la guía cuando quieras en <strong>Ajustes, Cómo funciona</strong>.</p>` +
+      `<p>Si tienes dudas, responde este correo o escríbenos a <a href="mailto:soporte@capitaliaapp.com">soporte@capitaliaapp.com</a>.</p>`),
+  })
+
 // CONFIRMAR EL CORREO: { email, codigo } -> inicia sesión
 export const verificarCorreo = async (req: Request, res: Response) => {
   try {
@@ -106,6 +132,10 @@ export const verificarCorreo = async (req: Request, res: Response) => {
 
     const verificado = await prisma.usuario.update({ where: { id: usuario.id }, data: { emailVerificado: true } })
     res.json(sesion(verificado))
+
+    // Correo de bienvenida: va después de responder y sin esperar, así un fallo del correo
+    // nunca impide entrar a la app
+    enviarBienvenida(verificado.nombre, verificado.email).catch((error) => console.error('Bienvenida:', error))
   } catch (error) {
     console.error(error)
     res.status(500).json({ message: 'Error en el servidor' })

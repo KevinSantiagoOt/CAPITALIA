@@ -24,6 +24,7 @@ import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { crearEstilosFormulario } from "@/theme/formulario";
 import { useBarraClara } from "@/theme/barra-estado";
+import AvisoSuperior from "@/components/aviso-superior";
 
 type DeudorOpcion = { id: string; nombre: string; cedula: string };
 
@@ -112,6 +113,12 @@ type Props = {
   textoBoton: string;
   // Si viene, el deudor queda fijo; si no, se elige con el selector
   deudorFijo?: { id: string; nombre: string };
+  // Deudor ya elegido pero que se puede cambiar (ej. el que se acaba de crear desde el selector)
+  deudorInicial?: { id: string; nombre: string };
+  // Si viene, el selector muestra el botón azul "Crear deudor" (solo en "Nuevo préstamo")
+  onCrearDeudor?: () => void;
+  // Barrita verde que baja al abrir (ej. "Deudor guardado")
+  aviso?: string;
   // Valores iniciales (solo al editar)
   inicial?: { monto: number; tasa: number; fechaInicio: Date; fechaFin: Date | null };
   // Solo al editar: si ya hay cuotas pagadas, la fecha de inicio no se puede cambiar
@@ -121,11 +128,11 @@ type Props = {
 };
 
 // ---------- FORMULARIO DE PRESTAMO, COMPARTIDO POR "NUEVO" Y "EDITAR" ----------
-export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, edicion, onGuardar }: Props) {
+export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorInicial, onCrearDeudor, aviso, inicial, edicion, onGuardar }: Props) {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
   useBarraClara();
-  const [deudor, setDeudor] = useState<{ id: string; nombre: string } | null>(deudorFijo ?? null);
+  const [deudor, setDeudor] = useState<{ id: string; nombre: string } | null>(deudorFijo ?? deudorInicial ?? null);
   const [monto, setMonto] = useState(inicial ? String(inicial.monto) : ""); // solo dígitos, ej "2000000"
   const [tasa, setTasa] = useState(inicial && inicial.tasa > 0 ? String(inicial.tasa) : ""); // ej "4.5"
   // Apagado = préstamo sin interés (a personas de confianza): tasa 0, sin cuotas
@@ -378,14 +385,28 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
             <View style={{ width: 70 }} />
           </View>
           <View style={styles.hoja}>
-          <TextInput
-            style={[styles.input, { margin: 16, marginTop: 20 }]}
-            value={busqueda}
-            onChangeText={setBusqueda}
-            placeholder="Buscar por nombre o cédula"
-            placeholderTextColor={colores.textoTenue}
-            autoFocus
-          />
+          {/* Crear el deudor sin salir: al guardarlo vuelve a este préstamo con él ya elegido */}
+          {onCrearDeudor && (
+            <TouchableOpacity
+              style={[styles.boton, styles.botonCrearDeudor]}
+              onPress={() => {
+                setSelectorAbierto(false);
+                onCrearDeudor();
+              }}
+            >
+              <Ionicons name="person-add-outline" size={20} color={colores.sobrePrimario} />
+              <Text style={styles.botonTexto}>Crear deudor</Text>
+            </TouchableOpacity>
+          )}
+          {!cargandoDeudores && deudores.length > 0 && (
+            <TextInput
+              style={[styles.input, { margin: 16, marginTop: onCrearDeudor ? 12 : 20 }]}
+              value={busqueda}
+              onChangeText={setBusqueda}
+              placeholder="Buscar por nombre o cédula"
+              placeholderTextColor={colores.textoTenue}
+            />
+          )}
           {cargandoDeudores ? (
             <ActivityIndicator size="large" style={{ marginTop: 40 }} />
           ) : (
@@ -396,7 +417,11 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
               keyboardShouldPersistTaps="handled"
               ListEmptyComponent={
                 <Text style={styles.vacio}>
-                  {deudores.length === 0 ? "No tienes deudores. Créalo primero en la pestaña Deudores." : "Sin resultados"}
+                  {deudores.length === 0
+                    ? onCrearDeudor
+                      ? "Todavía no tienes deudores. Primero registra a la persona a la que le vas a prestar."
+                      : "No tienes deudores. Créalo primero en la pestaña Deudores."
+                    : "Sin resultados"}
                 </Text>
               }
               renderItem={({ item }) => (
@@ -416,6 +441,8 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, inicial, 
           </View>
         </View>
       </Modal>
+
+      {aviso ? <AvisoSuperior texto={aviso} visible /> : null}
     </SafeAreaView>
   );
 }
@@ -445,6 +472,7 @@ const crearEstilos = (c: Colores) => ({
     previewValor: { fontWeight: "bold", color: c.primario },
     previewAviso: { fontSize: 13, color: c.aviso, marginTop: 8 },
     vacio: { textAlign: "center", marginTop: 40, color: c.textoTenue, paddingHorizontal: 20 },
+    botonCrearDeudor: { flexDirection: "row" as const, justifyContent: "center" as const, gap: 8, marginHorizontal: 16, marginTop: 20 },
     opcion: {
       backgroundColor: c.tarjeta,
       borderWidth: 1,

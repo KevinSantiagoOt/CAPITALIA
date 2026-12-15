@@ -11,11 +11,12 @@ if (!BASE_URL) console.error("Falta EXPO_PUBLIC_API_URL: créala en mobile/.env.
 
 // GUARDA LA SESION QUE DEVUELVE EL BACKEND (login, confirmar correo, contraseña nueva) Y ENTRA A LA APP
 export type Sesion = { token: string; nombre: string; id: string };
-export async function iniciarSesion(sesion: Sesion) {
+// destino: a dónde ir después (la cuenta recién creada va a la guía de bienvenida)
+export async function iniciarSesion(sesion: Sesion, destino: "/home" | "/bienvenida" = "/home") {
   await SecureStore.setItemAsync("userToken", sesion.token);
   await SecureStore.setItemAsync("userName", sesion.nombre);
   await SecureStore.setItemAsync("userId", String(sesion.id));
-  router.replace("/home");
+  router.replace(destino);
 }
 
 // PETICIONES DE LAS PANTALLAS DE ACCESO (login, crear cuenta, recuperar contraseña)
