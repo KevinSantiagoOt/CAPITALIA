@@ -15,6 +15,9 @@ model Usuario {
   // Las cuentas creadas con "Crear cuenta" empiezan en false hasta que escriben el código del correo.
   // Por defecto true: las cuentas que ya existían (Wilfer, Kevin) quedan verificadas
   emailVerificado Boolean        @default(true) @map("email_verificado")
+  // Cuándo marcó "Soy mayor de 18 años y acepto los Términos..." al crear la cuenta.
+  // Vacío en las cuentas anteriores a la casilla (16 dic 2026) y en las creadas con npm run usuario
+  aceptoTerminos  DateTime?      @map("acepto_terminos") @db.Timestamp(6)
   createdAt       DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
   deudores        Deudor[]
   prestamos       Prestamo[]

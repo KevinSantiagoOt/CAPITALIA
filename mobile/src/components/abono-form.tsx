@@ -13,6 +13,7 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { api } from "@/services/api";
 import { aTextoFecha } from "@/utils/fechas";
+import AvisoCampo from "@/components/aviso-campo";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 
@@ -49,10 +50,11 @@ export default function AbonoForm({ visible, prestamoId, saldo, fechaInicio, onC
   }, [visible]);
 
   const montoNumero = Number(monto) || 0;
+  const avisoMonto = montoNumero > saldo ? `No puede pasar de lo que debe (${formatearMonto(saldo)}).` : "";
 
   const guardar = async () => {
     if (montoNumero <= 0) return setError("Escribe cuánto abonó.");
-    if (montoNumero > saldo) return setError(`No puede pasar de lo que debe (${formatearMonto(saldo)}).`);
+    if (avisoMonto) return; // ya se ve debajo del campo
     setError("");
     setGuardando(true);
     try {
@@ -78,7 +80,7 @@ export default function AbonoForm({ visible, prestamoId, saldo, fechaInicio, onC
 
           <Text style={styles.label}>¿Cuánto abonó?</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, avisoMonto !== "" && { borderColor: colores.peligro }]}
             // Se muestra con puntos de miles, pero se guarda solo con dígitos
             value={monto ? Number(monto).toLocaleString("es-CO") : ""}
             onChangeText={(t) => { setMonto(t.replace(/\D/g, "")); setError(""); }}
@@ -87,6 +89,7 @@ export default function AbonoForm({ visible, prestamoId, saldo, fechaInicio, onC
             keyboardType="number-pad"
             autoFocus
           />
+          <AvisoCampo texto={avisoMonto} />
 
           <Text style={styles.label}>¿Qué día?</Text>
           {Platform.OS === "ios" ? (

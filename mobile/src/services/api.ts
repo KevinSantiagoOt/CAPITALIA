@@ -9,6 +9,14 @@ import * as Notifications from "expo-notifications";
 export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 if (!BASE_URL) console.error("Falta EXPO_PUBLIC_API_URL: créala en mobile/.env.local");
 
+// ABRE UNA PANTALLA SIN DEJAR NADA DETRÁS, al entrar o salir de la cuenta.
+// replace() solo cambia la pantalla de encima: las de abajo (Ajustes, Crear cuenta con los datos
+// escritos...) seguían ahí y se volvía a ellas con "atrás". dismissAll() las cierra primero
+function irSinHistorial(destino: "/login" | "/home" | "/bienvenida") {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace(destino);
+}
+
 // GUARDA LA SESION QUE DEVUELVE EL BACKEND (login, confirmar correo, contraseña nueva) Y ENTRA A LA APP
 export type Sesion = { token: string; nombre: string; id: string };
 // destino: a dónde ir después (la cuenta recién creada va a la guía de bienvenida)
@@ -16,7 +24,7 @@ export async function iniciarSesion(sesion: Sesion, destino: "/home" | "/bienven
   await SecureStore.setItemAsync("userToken", sesion.token);
   await SecureStore.setItemAsync("userName", sesion.nombre);
   await SecureStore.setItemAsync("userId", String(sesion.id));
-  router.replace(destino);
+  irSinHistorial(destino);
 }
 
 // PETICIONES DE LAS PANTALLAS DE ACCESO (login, crear cuenta, recuperar contraseña)
@@ -45,7 +53,7 @@ export async function cerrarSesion() {
   await SecureStore.deleteItemAsync("userToken");
   await SecureStore.deleteItemAsync("userName");
   await SecureStore.deleteItemAsync("userId");
-  router.replace("/login");
+  irSinHistorial("/login");
 }
 
 type Options = {

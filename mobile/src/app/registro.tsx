@@ -2,7 +2,8 @@ import React, { useState, useRef } from "react";
 import { TextInput } from "react-native";
 import { router } from "expo-router";
 import { apiPublica } from "@/services/api";
-import { PantallaAcceso, Campo, MensajeError, AvisoCampo, AvisoLegal, BotonPrincipal, Enlace, Separador } from "@/components/acceso";
+import { PantallaAcceso, Campo, MensajeError, CasillaLegal, BotonPrincipal, Enlace, Separador } from "@/components/acceso";
+import AvisoCampo from "@/components/aviso-campo";
 import ReglasPassword from "@/components/reglas-password";
 import { passwordSegura } from "@/utils/password";
 
@@ -18,6 +19,8 @@ export default function RegistroScreen() {
   const [emailTocado, setEmailTocado] = useState(false); // ya salió del campo una vez
   const [password, setPassword] = useState("");
   const [confirmar, setConfirmar] = useState("");
+  const [acepta, setAcepta] = useState(false); // mayor de 18 y términos: empieza sin marcar
+  const [faltaAceptar, setFaltaAceptar] = useState(false); // intentó crear la cuenta sin marcarla
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -33,6 +36,10 @@ export default function RegistroScreen() {
     if (!correoValido(correo)) { setEmailTocado(true); return setError("El correo no es válido."); }
     if (!passwordSegura(password)) return setError("A la contraseña le falta cumplir alguna regla.");
     if (password !== confirmar) return setError("Las contraseñas no coinciden.");
+    if (!acepta) {
+      setFaltaAceptar(true);
+      return setError("Para crear la cuenta, confirma que eres mayor de 18 años y aceptas los términos.");
+    }
 
     setError("");
     setCargando(true);
@@ -41,6 +48,7 @@ export default function RegistroScreen() {
         nombre: nombre.trim(),
         email: correo,
         password,
+        aceptaTerminos: acepta, // el servidor guarda la fecha
       });
       if (status !== 200) throw new Error(data.message || "No se pudo crear la cuenta.");
       router.push({ pathname: "/verificar", params: { email: correo } });
@@ -112,7 +120,11 @@ export default function RegistroScreen() {
       <MensajeError texto={error} />
       <Separador />
 
-      <AvisoLegal />
+      <CasillaLegal
+        marcada={acepta}
+        onCambio={(marcada) => { setAcepta(marcada); setFaltaAceptar(false); setError(""); }}
+        conError={faltaAceptar}
+      />
       <BotonPrincipal texto="Crear cuenta" onPress={crear} cargando={cargando} />
       <Enlace previo="¿Ya tienes cuenta?" texto="Ingresar" onPress={() => router.back()} />
     </PantallaAcceso>

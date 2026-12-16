@@ -54,6 +54,9 @@ export const registro = async (req: Request, res: Response) => {
     const nombre = String(req.body.nombre ?? '').trim()
     const email = leerEmail(req.body)
     const { password } = req.body
+    // Casilla "Soy mayor de 18 años y acepto los Términos...": se guarda la fecha como constancia.
+    // No se rechaza si falta: las apps sin actualizar todavía no la envían
+    const aceptoTerminos = req.body.aceptaTerminos === true ? new Date() : null
 
     if (!nombre || nombre.length > 100) return res.status(400).json({ message: 'Escribe tu nombre (máximo 100 caracteres)' })
     if (!emailValido(email)) return res.status(400).json({ message: 'El correo no es válido' })
@@ -79,8 +82,8 @@ export const registro = async (req: Request, res: Response) => {
     const hash = await bcrypt.hash(password, 10)
     // Si ya se había registrado pero no confirmó, se actualizan sus datos y se envía otro código
     const usuario = existente
-      ? await prisma.usuario.update({ where: { id: existente.id }, data: { nombre, password: hash } })
-      : await prisma.usuario.create({ data: { nombre, email, password: hash, emailVerificado: false } })
+      ? await prisma.usuario.update({ where: { id: existente.id }, data: { nombre, password: hash, aceptoTerminos } })
+      : await prisma.usuario.create({ data: { nombre, email, password: hash, emailVerificado: false, aceptoTerminos } })
 
     await enviarCodigo(usuario, 'verificar')
     res.json({ message: MENSAJE_CODIGO_ENVIADO })

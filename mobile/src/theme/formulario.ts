@@ -36,6 +36,7 @@ export const crearEstilosFormulario = (c: Colores) =>
       paddingVertical: 15,
       fontSize: 16,
     },
+    inputError: { borderColor: c.peligro },
     inputFijo: { backgroundColor: c.inputFijo },
     ayuda: { fontSize: 13, color: c.textoSecundario, marginTop: 6 },
     boton: { backgroundColor: c.primario, borderRadius: 14, paddingVertical: 18, alignItems: "center", marginTop: 32 },

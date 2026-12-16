@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -25,6 +25,8 @@ import { Colores } from "@/theme/colores";
 import { crearEstilosFormulario } from "@/theme/formulario";
 import { useBarraClara } from "@/theme/barra-estado";
 import AvisoSuperior from "@/components/aviso-superior";
+import AvisoCampo from "@/components/aviso-campo";
+import { errorMonto, errorTasa, errorFechaInicio, errorFechaFin } from "@/utils/validaciones";
 
 type DeudorOpcion = { id: string; nombre: string; cedula: string };
 
@@ -184,13 +186,28 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
   while (sumarMeses(fechaInicio, cuotasVencidas + 1) < hoy) cuotasVencidas++;
   if (tieneFin) cuotasVencidas = Math.min(cuotasVencidas, totalCuotas);
 
+  // ---------- VALIDACION (reglas en utils/validaciones.ts) ----------
+  // Monto y tasa se revisan al salir del campo; las fechas, apenas se eligen; al tocar Guardar, todo
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [tocados, setTocados] = useState({ deudor: false, monto: false, tasa: false });
+  const errores = {
+    deudor: deudor ? "" : "Elige el deudor",
+    monto: errorMonto(monto),
+    tasa: cobraInteres ? errorTasa(tasa) : "",
+    inicio: bloquearInicio ? "" : errorFechaInicio(fechaInicio),
+    fin: tieneFin ? errorFechaFin(fechaInicio, fechaFin) : "",
+  };
+  const avisoDeudor = tocados.deudor ? errores.deudor : "";
+  const avisoMonto = tocados.monto ? errores.monto : "";
+  const avisoTasa = tocados.tasa ? errores.tasa : "";
+
   // ---------- GUARDAR ----------
   const guardar = async () => {
-    if (!deudor) return Alert.alert("Faltan datos", "Elige el deudor");
-    if (montoNumero <= 0) return Alert.alert("Faltan datos", "Escribe el monto del préstamo");
-    if (cobraInteres && tasaNumero <= 0) return Alert.alert("Faltan datos", "Escribe la tasa de interés mensual");
-    if (tieneFin && fechaFin <= fechaInicio) {
-      return Alert.alert("Fechas inválidas", "La fecha fin debe ser posterior a la fecha de inicio");
+    if (!deudor || Object.values(errores).some((e) => e !== "")) {
+      setTocados({ deudor: true, monto: true, tasa: true });
+      // Deudor, monto y tasa están arriba: se sube para que el aviso quede a la vista
+      if (errores.deudor || errores.monto || errores.tasa) scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
     }
 
     setGuardando(true);
@@ -221,7 +238,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           {/* Deudor: fijo si viene del detalle, seleccionable si viene de la pestaña */}
           <Text style={styles.label}>Deudor *</Text>
           {deudorFijo ? (
@@ -229,24 +246,27 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
               <Text style={styles.valorFijo}>{deudor?.nombre}</Text>
             </View>
           ) : (
-            <TouchableOpacity style={[styles.input, styles.selector]} onPress={abrirSelector}>
+            <TouchableOpacity style={[styles.input, styles.selector, avisoDeudor !== "" && styles.inputError]} onPress={abrirSelector}>
               <Text style={[styles.valorFijo, !deudor && { color: colores.textoTenue }]}>
                 {deudor ? deudor.nombre : "Elegir deudor"}
               </Text>
               <Ionicons name="chevron-down" size={18} color={colores.textoTenue} />
             </TouchableOpacity>
           )}
+          <AvisoCampo texto={avisoDeudor} />
 
           <Text style={styles.label}>Monto prestado *</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, avisoMonto !== "" && styles.inputError]}
             // Se muestra con puntos de miles, pero se guarda solo con dígitos
             value={monto ? Number(monto).toLocaleString("es-CO") : ""}
-            onChangeText={(texto) => setMonto(texto.replace(/\D/g, ""))}
+            onChangeText={(texto) => setMonto(texto.replace(/\D/g, "").slice(0, 12))}
+            onBlur={() => setTocados((t) => ({ ...t, monto: true }))}
             placeholder="Ej: 2.000.000"
             placeholderTextColor={colores.textoTenue}
             keyboardType="number-pad"
           />
+          <AvisoCampo texto={avisoMonto} />
 
           <View style={styles.filaSwitch}>
             <Text style={styles.labelSwitch}>Cobra interés</Text>
@@ -261,13 +281,15 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
             <>
               <Text style={styles.label}>Interés mensual (%) *</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, avisoTasa !== "" && styles.inputError]}
                 value={tasa}
                 onChangeText={(texto) => setTasa(texto.replace(/[^0-9.,]/g, ""))}
+                onBlur={() => setTocados((t) => ({ ...t, tasa: true }))}
                 placeholder="Ej: 5"
                 placeholderTextColor={colores.textoTenue}
                 keyboardType="decimal-pad"
               />
+              <AvisoCampo texto={avisoTasa} />
             </>
           ) : (
             <Text style={styles.ayuda}>
@@ -289,6 +311,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
           ) : (
             <CampoFecha valor={fechaInicio} onCambio={setFechaInicio} />
           )}
+          <AvisoCampo texto={errores.inicio} />
 
           <View style={styles.filaSwitch}>
             <Text style={styles.labelSwitch}>Tiene fecha fin</Text>
@@ -309,6 +332,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
                 : "Sin fecha fin: queda pendiente hasta que te lo devuelvan."}
             </Text>
           )}
+          <AvisoCampo texto={errores.fin} />
 
           {/* Vista previa de un préstamo sin interés */}
           {montoNumero > 0 && !cobraInteres && (

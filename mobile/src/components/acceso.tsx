@@ -100,13 +100,6 @@ export const Campo = forwardRef<React.ComponentRef<typeof TextInput>, PropsCampo
   );
 });
 
-// AVISO PEQUEÑO DEBAJO DE UN CAMPO, mientras se escribe (no muestra nada si está vacío)
-export function AvisoCampo({ texto }: { texto: string }) {
-  const { c } = useEstilos();
-  if (!texto) return null;
-  return <Text style={{ color: c.peligro, fontSize: 13, marginTop: 6 }}>{texto}</Text>;
-}
-
 // MENSAJE DE ERROR EN ROJO (no muestra nada si está vacío)
 export function MensajeError({ texto }: { texto: string }) {
   const { c, styles } = useEstilos();
@@ -166,16 +159,38 @@ export function Enlace({
   );
 }
 
-// AVISO LEGAL DE CREAR CUENTA: al registrarse acepta los términos y la política (abren la página web)
-export function AvisoLegal() {
-  const { styles } = useEstilos();
+// CASILLA OBLIGATORIA DE CREAR CUENTA: declara que es mayor de 18 y acepta los términos y la política.
+// Tocar el texto también la marca; los enlaces abren la página web
+export function CasillaLegal({
+  marcada,
+  onCambio,
+  conError,
+}: {
+  marcada: boolean;
+  onCambio: (marcada: boolean) => void;
+  conError?: boolean;
+}) {
+  const { c, styles } = useEstilos();
+  const cambiar = () => onCambio(!marcada);
   return (
-    <Text style={[styles.enlaceTexto, styles.enlacePrevio, { fontSize: 13, lineHeight: 19, marginBottom: 12 }]}>
-      Al crear tu cuenta aceptas los{" "}
-      <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/terminos")}>Términos de uso</Text>
-      {" "}y la{" "}
-      <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/privacidad")}>Política de privacidad</Text>.
-    </Text>
+    <View style={styles.casillaFila}>
+      <TouchableOpacity
+        style={[styles.casilla, marcada && styles.casillaMarcada, conError && styles.inputError]}
+        onPress={cambiar}
+        hitSlop={12}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: marcada }}
+        accessibilityLabel="Soy mayor de 18 años y acepto los Términos de uso y la Política de privacidad"
+      >
+        {marcada && <Ionicons name="checkmark" size={16} color={c.sobrePrimario} />}
+      </TouchableOpacity>
+      <Text style={[styles.enlaceTexto, styles.casillaTexto]} onPress={cambiar}>
+        Soy mayor de 18 años y acepto los{" "}
+        <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/terminos")}>Términos de uso</Text>
+        {" "}y la{" "}
+        <Text style={styles.enlaceAccion} onPress={() => Linking.openURL("https://capitaliaapp.com/privacidad")}>Política de privacidad</Text>.
+      </Text>
+    </View>
   );
 }
 
@@ -187,6 +202,20 @@ const crearEstilos = (c: Colores) =>
     container: { flex: 1, backgroundColor: c.hoja },
     scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 48, paddingBottom: 16 },
     volver: { position: "absolute", left: 20, top: 16, zIndex: 1 },
+
+    // CASILLA DE CREAR CUENTA
+    casillaFila: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 16 },
+    casilla: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: c.textoTenue,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    casillaMarcada: { backgroundColor: c.primario, borderColor: c.primario },
+    casillaTexto: { flex: 1, fontSize: 14, lineHeight: 21, color: c.textoSecundario },
 
     // LOGO
     logo: { alignSelf: "center", width: 88, height: 88, borderRadius: 22 },

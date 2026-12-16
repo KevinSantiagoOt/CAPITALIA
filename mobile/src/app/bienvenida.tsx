@@ -97,6 +97,18 @@ export default function BienvenidaScreen() {
     }
   };
 
+  // "Ahora no": se guarda la respuesta como apagado. Sin esto, si el celular ya tenía dado el
+  // permiso, los recordatorios quedaban activados igual (y si no, Inicio lo volvía a pedir)
+  const dejarSinRecordatorios = async () => {
+    setPidiendo(true);
+    try {
+      await cambiarNotificaciones(false);
+    } finally {
+      setPidiendo(false);
+      terminar();
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <View style={styles.arriba}>
@@ -157,7 +169,7 @@ export default function BienvenidaScreen() {
             <TouchableOpacity style={styles.boton} onPress={activarRecordatorios} disabled={pidiendo}>
               <Text style={styles.botonTexto}>Activar recordatorios</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secundario} onPress={terminar} disabled={pidiendo} hitSlop={8}>
+            <TouchableOpacity style={styles.secundario} onPress={dejarSinRecordatorios} disabled={pidiendo} hitSlop={8}>
               <Text style={styles.secundarioTexto}>Ahora no</Text>
             </TouchableOpacity>
           </>
