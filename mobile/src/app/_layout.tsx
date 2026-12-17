@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { TemaProvider, useTema } from "@/theme/tema";
 import { MontosProvider } from "@/theme/montos";
+import Entrada from "@/components/entrada";
 
 // La navegación (barra de pestañas, fondo entre pantallas) también usa los colores del tema
 function Navegacion() {
@@ -37,6 +38,8 @@ export default function RootLayout() {
         <MontosProvider>
           <Navegacion />
         </MontosProvider>
+        {/* Animación al abrir la app, encima de todo */}
+        <Entrada />
       </TemaProvider>
     </SafeAreaProvider>
   );

@@ -21,6 +21,7 @@ import Columnas from "@/components/columnas";
 import { numerosMontos } from "@/theme/fuentes";
 import { useMontos } from "@/theme/montos";
 import { saldoPendiente } from "@/utils/abonos";
+import { marcarPantallaLista } from "@/utils/entrada";
 import { Bloque } from "@/components/esqueleto";
 import NumeroAnimado from "@/components/numero-animado";
 import Tocable from "@/components/tocable";
@@ -114,6 +115,7 @@ export default function HomeScreen() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      marcarPantallaLista(); // la animación de entrada ya puede abrirse
     }
   }, []);
 

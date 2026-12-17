@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { apiPublica, iniciarSesion, Sesion } from '@/services/api';
+import { marcarPantallaLista } from '@/utils/entrada';
 import { PantallaAcceso, Campo, MensajeError, BotonPrincipal, Enlace, Separador } from '@/components/acceso';
 
 // Sigue el modo claro u oscuro elegido en Ajustes (o el del celular)
@@ -11,6 +12,8 @@ export default function PantallaInicio(){
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null)
+
+  useEffect(marcarPantallaLista, []) // la animación de entrada ya puede abrirse
 
   const handleLogin = async () => {
     // VERIFICACION DE DATOS COMPLETOS
