@@ -124,7 +124,7 @@ export default function AjustesScreen() {
             <Switch
               value={recordatorios}
               onValueChange={cambiarRecordatorios}
-              trackColor={{ false: colores.iconoTenue, true: colores.primario }}
+              trackColor={{ false: colores.iconoTenue, true: colores.primarioTexto }}
               ios_backgroundColor={colores.iconoTenue}
             />
           </View>

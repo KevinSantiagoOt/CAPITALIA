@@ -556,7 +556,7 @@ export default function DetallePrestamoScreen() {
 
               {/* A la derecha: "Marcar" si falta pagarla, "Pagada" si ya se pagó (se toca para desmarcar) */}
               {cargando ? (
-                <ActivityIndicator size="small" color={colores.primario} />
+                <ActivityIndicator size="small" color={colores.primarioTexto} />
               ) : item.pagado ? (
                 <TouchableOpacity onPress={() => desmarcar(item)} hitSlop={10}>
                   <Text style={styles.accionPagada}>Pagada</Text>
@@ -655,7 +655,7 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   avisoPlazo: { backgroundColor: c.peligroSuave, padding: 14 },
   avisoPlazoTitulo: { color: c.peligro, fontWeight: "bold", fontSize: 15 },
   avisoSinInteres: { backgroundColor: c.primarioSuave, padding: 14 },
-  avisoSinInteresTitulo: { color: c.primario, fontWeight: "600", fontSize: 13 },
+  avisoSinInteresTitulo: { color: c.primarioTexto, fontWeight: "600", fontSize: 13 },
   saldoLabel: { color: c.textoSecundario, fontSize: 13, marginTop: 12 },
   saldoMonto: { color: c.texto, fontSize: 28, fontWeight: "bold", fontVariant: numerosMontos, marginTop: 2 },
   saldoDetalle: { color: c.textoSecundario, fontSize: 13, marginTop: 2 },
@@ -664,22 +664,22 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   botonesAbono: { flexDirection: "row", gap: 10, marginTop: 14 },
   avisoPlazoTexto: { color: c.texto, marginTop: 4, marginBottom: 12 },
   botonDevolvio: { backgroundColor: c.exito, padding: 12, borderRadius: 10, alignItems: "center" },
-  botonDevolvioTexto: { color: c.sobrePrimario, fontWeight: "bold" },
+  botonDevolvioTexto: { color: c.sobreBanda, fontWeight: "bold" }, // blanco sobre el verde
   botonExtender: {
     backgroundColor: c.tarjeta,
     borderWidth: 1,
-    borderColor: c.primario,
+    borderColor: c.primarioTexto,
     padding: 12,
     borderRadius: 10,
     alignItems: "center",
     marginTop: 8,
   },
-  botonExtenderTexto: { color: c.primario, fontWeight: "bold" },
+  botonExtenderTexto: { color: c.primarioTexto, fontWeight: "bold" },
 
   // BOTONES
   acciones: { flexDirection: "row", gap: 10, marginTop: 16, marginBottom: 20 },
   botonEditar: { flex: 1, backgroundColor: c.primarioSuave, padding: 12, borderRadius: 12, alignItems: "center" },
-  botonEditarTexto: { color: c.primario, fontWeight: "600" },
+  botonEditarTexto: { color: c.primarioTexto, fontWeight: "600" },
   botonCerrar: { flex: 2, backgroundColor: c.exitoSuave, padding: 12, borderRadius: 12, alignItems: "center" },
   botonCerrarTexto: { color: c.exito, fontWeight: "600" },
   botonEliminar: { flex: 1, backgroundColor: c.peligroSuave, padding: 12, borderRadius: 12, alignItems: "center" },
@@ -713,6 +713,6 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   textoVencido: { color: c.peligro, fontWeight: "600" },
   textoHoy: { color: c.aviso, fontWeight: "600" },
   textoPagada: { color: c.exito },
-  accionMarcar: { fontSize: 15, fontWeight: "bold", color: c.primario },
+  accionMarcar: { fontSize: 15, fontWeight: "bold", color: c.primarioTexto },
   accionPagada: { fontSize: 15, fontWeight: "600", color: c.exito },
 });

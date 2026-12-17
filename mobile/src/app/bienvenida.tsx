@@ -140,7 +140,7 @@ export default function BienvenidaScreen() {
         {PASOS.map((p) => (
           <View key={p.titulo} style={[styles.pagina, { width }]}>
             <View style={styles.circulo}>
-              <Ionicons name={p.icono} size={52} color={colores.primario} />
+              <Ionicons name={p.icono} size={52} color={colores.primarioTexto} />
             </View>
             <Text style={styles.titulo}>{p.titulo}</Text>
             <Text style={styles.texto}>{p.texto}</Text>
@@ -202,7 +202,7 @@ const crearEstilos = (c: Colores) =>
     texto: { fontSize: 17, lineHeight: 25, color: c.textoSecundario, textAlign: "center" },
     puntos: { flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: 28 },
     punto: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.separador },
-    puntoActivo: { width: 24, backgroundColor: c.primario },
+    puntoActivo: { width: 24, backgroundColor: c.primarioTexto },
     abajo: { paddingHorizontal: 24, paddingBottom: 16, minHeight: 110 },
     boton: { backgroundColor: c.primario, paddingVertical: 17, borderRadius: 14, alignItems: "center" },
     botonTexto: { color: c.sobrePrimario, fontSize: 17, fontWeight: "600" },

@@ -121,7 +121,7 @@ export default function PrestamosScreen() {
     const plazo = estadoPlazo(item);
 
     // Etiqueta: cerrado (gris), plazo vencido o que termina hoy (rojo), con cuotas vencidas (rojo),
-    // sin interés (azul) o al día (verde)
+    // sin interés (menta lleno) o al día (verde)
     let etiqueta = sinInteres
       ? { texto: "Sin interés", fondo: styles.badgeSinInteres, color: styles.badgeTextSinInteres }
       : { texto: "Al día", fondo: styles.badgeAlDia, color: styles.badgeTextAlDia };
@@ -285,8 +285,9 @@ const crearEstilos = (c: Colores) =>
     badgeText: { fontSize: 12, fontWeight: "600" },
     badgeAlDia: { backgroundColor: c.exitoSuave },
     badgeTextAlDia: { color: c.exito },
-    badgeSinInteres: { backgroundColor: c.primarioSuave },
-    badgeTextSinInteres: { color: c.primario },
+    // Menta lleno, para distinguirla de "Al día", que es verde suave
+    badgeSinInteres: { backgroundColor: c.primario },
+    badgeTextSinInteres: { color: c.sobrePrimario },
     badgeVencida: { backgroundColor: c.peligroSuave },
     badgeTextVencida: { color: c.peligro },
     badgeCerrado: { backgroundColor: c.neutroSuave },

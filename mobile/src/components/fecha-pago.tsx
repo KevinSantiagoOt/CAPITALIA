@@ -50,7 +50,7 @@ export default function FechaPago({ visible, onCancelar, onConfirmar }: Props) {
           locale="es-CO"
           maximumDate={new Date()}
           themeVariant={esOscuro ? "dark" : "light"}
-          accentColor={colores.primario}
+          accentColor={colores.primarioTexto}
           onValueChange={(_, elegida) => setFecha(elegida)}
         />
         <View style={styles.botones}>

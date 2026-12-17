@@ -126,7 +126,7 @@ export default function ContrasenaScreen() {
                 placeholderTextColor={colores.textoTenue}
               />
               <TouchableOpacity onPress={enviarCodigo} disabled={espera > 0 || cargando} style={{ alignSelf: "center", paddingVertical: 10 }}>
-                <Text style={{ color: espera > 0 ? colores.textoTenue : colores.primario, fontWeight: "600" }}>
+                <Text style={{ color: espera > 0 ? colores.textoTenue : colores.primarioTexto, fontWeight: "600" }}>
                   {espera > 0 ? `Pedir otro código en ${espera} s` : "Pedir otro código"}
                 </Text>
               </TouchableOpacity>

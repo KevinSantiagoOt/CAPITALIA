@@ -252,7 +252,7 @@ export default function HomeScreen() {
               {tarjeta("cash-outline", colores.exito, colores.exitoSuave, `Intereses de ${mes}`,
                 formatearMonto(cobradoMes), `de ${formatearMonto(esperadoMes)}`,
                 esperadoMes > 0 ? Math.min(1, cobradoMes / esperadoMes) : 0)}
-              {tarjeta("wallet-outline", colores.primario, colores.primarioSuave, "Préstamos activos",
+              {tarjeta("wallet-outline", colores.primarioTexto, colores.primarioSuave, "Préstamos activos",
                 String(activos.length),
                 plazosVencidos.length > 0 ? `${plazosVencidos.length} con plazo vencido` : "Sin plazos vencidos")}
             </View>
@@ -355,5 +355,5 @@ const crearEstilos = (c: Colores) =>
     bordeRojo: { borderLeftColor: c.peligro },
     cuotaNombre: { fontWeight: "600", fontSize: 15, color: c.texto },
     cuotaFecha: { fontSize: 13, color: c.textoSecundario, marginTop: 2 },
-    cuotaMonto: { fontWeight: "bold", fontSize: 15, fontVariant: numerosMontos, color: c.primario },
+    cuotaMonto: { fontWeight: "bold", fontSize: 15, fontVariant: numerosMontos, color: c.primarioTexto },
   });

@@ -13,7 +13,7 @@ function Navegacion() {
     ...base,
     colors: {
       ...base.colors,
-      primary: colores.primario,
+      primary: colores.primarioTexto,
       background: colores.fondo,
       card: colores.tarjeta,
       text: colores.texto,

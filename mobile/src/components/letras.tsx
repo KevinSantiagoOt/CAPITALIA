@@ -153,7 +153,7 @@ const crearEstilos = (c: Colores) =>
     contenedor: { marginBottom: 8 },
     fila: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     titulo: { fontSize: 18, fontWeight: "bold", color: c.texto },
-    agregar: { color: c.primario, fontWeight: "600", fontSize: 14 },
+    agregar: { color: c.primarioTexto, fontWeight: "600", fontSize: 14 },
     lista: { gap: 8, paddingVertical: 8 },
     vacio: { color: c.textoTenue, fontSize: 13, paddingVertical: 8 },
     miniatura: { width: 72, height: 72, borderRadius: 8, overflow: "hidden", backgroundColor: c.tarjeta },

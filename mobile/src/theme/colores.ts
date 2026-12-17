@@ -13,9 +13,10 @@ export const claro = {
   iconoTenue: "#c4c4c4",
   sombra: "#000000",
 
-  primario: "#2563eb",
-  sobrePrimario: "#ffffff", // texto encima de un botón azul
-  primarioSuave: "#dbeafe",
+  primario: "#c1efd8", // menta: SOLO de relleno (botones, chips). Como texto o ícono no se lee en claro
+  sobrePrimario: "#111111", // texto encima de un botón menta
+  primarioTexto: "#1f6b47", // el menta para textos, íconos, bordes e interruptores: verde oscuro en claro
+  primarioSuave: "#e3f7ed",
   peligro: "#dc2626",
   peligroSuave: "#fee2e2",
   exito: "#16a34a",
@@ -27,8 +28,8 @@ export const claro = {
 
   chip: "#e5e5e5", // botones del filtro sin seleccionar
   chipTexto: "#666666",
-  resumenFondo: "#eff6ff", // cuadro azul de resumen en el formulario de préstamo
-  resumenTitulo: "#1e3a8a",
+  resumenFondo: "#f0fbf5", // cuadro verde claro de resumen en el formulario de préstamo
+  resumenTitulo: "#14472f",
 
   banda: "#111111", // banda oscura de arriba en Inicio (oscura también en modo claro)
   sobreBanda: "#ffffff", // texto encima de la banda
@@ -51,9 +52,10 @@ export const oscuro: Colores = {
   iconoTenue: "#52525b",
   sombra: "#000000",
 
-  primario: "#3b82f6",
-  sobrePrimario: "#ffffff",
-  primarioSuave: "rgba(59, 130, 246, 0.18)",
+  primario: "#c1efd8",
+  sobrePrimario: "#111111",
+  primarioTexto: "#c1efd8", // sobre fondo oscuro el menta sí se lee
+  primarioSuave: "rgba(193, 239, 216, 0.18)",
   peligro: "#f87171",
   peligroSuave: "rgba(248, 113, 113, 0.15)",
   exito: "#4ade80",
@@ -65,8 +67,8 @@ export const oscuro: Colores = {
 
   chip: "#2c2c2e",
   chipTexto: "#a1a1aa",
-  resumenFondo: "rgba(59, 130, 246, 0.12)",
-  resumenTitulo: "#93c5fd",
+  resumenFondo: "rgba(193, 239, 216, 0.12)",
+  resumenTitulo: "#daf6e8",
 
   banda: "#000000",
   sobreBanda: "#ffffff",

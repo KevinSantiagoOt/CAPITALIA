@@ -88,9 +88,9 @@ export default function EliminarCuentaScreen() {
 
           <TouchableOpacity style={styles.botonEliminar} onPress={confirmar} disabled={eliminando}>
             {eliminando ? (
-              <ActivityIndicator color={colores.sobrePrimario} />
+              <ActivityIndicator color={colores.sobreBanda} />
             ) : (
-              <Text style={styles.botonTexto}>Eliminar mi cuenta</Text>
+              <Text style={[styles.botonTexto, styles.botonEliminarTexto]}>Eliminar mi cuenta</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -106,5 +106,6 @@ const crearEstilos = (c: Colores) => ({
     avisoTitulo: { color: c.peligro, fontWeight: "bold", fontSize: 16, marginBottom: 6 },
     avisoTexto: { color: c.texto, fontSize: 15, lineHeight: 22 },
     botonEliminar: { backgroundColor: c.peligro, borderRadius: 14, paddingVertical: 18, alignItems: "center", marginTop: 32 },
+    botonEliminarTexto: { color: c.sobreBanda }, // blanco sobre el rojo
   }),
 });

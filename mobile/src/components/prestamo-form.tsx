@@ -117,7 +117,7 @@ type Props = {
   deudorFijo?: { id: string; nombre: string };
   // Deudor ya elegido pero que se puede cambiar (ej. el que se acaba de crear desde el selector)
   deudorInicial?: { id: string; nombre: string };
-  // Si viene, el selector muestra el botón azul "Crear deudor" (solo en "Nuevo préstamo")
+  // Si viene, el selector muestra el botón "Crear deudor" (solo en "Nuevo préstamo")
   onCrearDeudor?: () => void;
   // Barrita verde que baja al abrir (ej. "Deudor guardado")
   aviso?: string;
@@ -273,7 +273,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
             <Switch
               value={cobraInteres}
               onValueChange={setCobraInteres}
-              trackColor={{ false: colores.iconoTenue, true: colores.primario }}
+              trackColor={{ false: colores.iconoTenue, true: colores.primarioTexto }}
               ios_backgroundColor={colores.iconoTenue}
             />
           </View>
@@ -319,7 +319,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
               value={tieneFin}
               onValueChange={setTieneFin}
               // Apagado: gris visible sobre la hoja blanca (el gris por defecto del iPhone casi no se ve)
-              trackColor={{ false: colores.iconoTenue, true: colores.primario }}
+              trackColor={{ false: colores.iconoTenue, true: colores.primarioTexto }}
               ios_backgroundColor={colores.iconoTenue}
             />
           </View>
@@ -493,7 +493,7 @@ const crearEstilos = (c: Colores) => ({
     },
     previewTitulo: { fontSize: 14, fontWeight: "bold", color: c.resumenTitulo, marginBottom: 6 },
     previewLinea: { fontSize: 14, color: c.texto, marginTop: 2 },
-    previewValor: { fontWeight: "bold", color: c.primario },
+    previewValor: { fontWeight: "bold", color: c.primarioTexto },
     previewAviso: { fontSize: 13, color: c.aviso, marginTop: 8 },
     vacio: { textAlign: "center", marginTop: 40, color: c.textoTenue, paddingHorizontal: 20 },
     botonCrearDeudor: { flexDirection: "row" as const, justifyContent: "center" as const, gap: 8, marginHorizontal: 16, marginTop: 20 },

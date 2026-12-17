@@ -112,19 +112,19 @@ export function MensajeError({ texto }: { texto: string }) {
   );
 }
 
-// MENSAJE INFORMATIVO EN AZUL (ej. "Te enviamos un código")
+// MENSAJE INFORMATIVO EN VERDE (ej. "Te enviamos un código")
 export function MensajeInfo({ texto }: { texto: string }) {
   const { c, styles } = useEstilos();
   if (!texto) return null;
   return (
     <View style={styles.mensaje}>
-      <Ionicons name="mail-outline" size={18} color={c.primario} />
+      <Ionicons name="mail-outline" size={18} color={c.primarioTexto} />
       <Text style={[styles.mensajeTexto, { color: c.textoSecundario }]}>{texto}</Text>
     </View>
   );
 }
 
-// BOTON AZUL GRANDE, con el indicador girando mientras carga
+// BOTON MENTA GRANDE, con el indicador girando mientras carga
 export function BotonPrincipal({ texto, onPress, cargando }: { texto: string; onPress: () => void; cargando?: boolean }) {
   const { c, styles } = useEstilos();
   return (
@@ -214,7 +214,7 @@ const crearEstilos = (c: Colores) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    casillaMarcada: { backgroundColor: c.primario, borderColor: c.primario },
+    casillaMarcada: { backgroundColor: c.primario, borderColor: c.primarioTexto },
     casillaTexto: { flex: 1, fontSize: 14, lineHeight: 21, color: c.textoSecundario },
 
     // LOGO
@@ -248,5 +248,5 @@ const crearEstilos = (c: Colores) =>
     enlace: { paddingVertical: 10 },
     enlaceTexto: { fontSize: 15, textAlign: "center" },
     enlacePrevio: { color: c.textoSecundario },
-    enlaceAccion: { color: c.primario, fontWeight: "600" },
+    enlaceAccion: { color: c.primarioTexto, fontWeight: "600" },
   });

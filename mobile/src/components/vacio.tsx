@@ -19,7 +19,7 @@ export default function Vacio({ icono, titulo, texto, accion }: Props) {
   return (
     <View style={styles.contenedor}>
       <View style={styles.circulo}>
-        <Ionicons name={icono} size={30} color={colores.primario} />
+        <Ionicons name={icono} size={30} color={colores.primarioTexto} />
       </View>
       <Text style={styles.titulo}>{titulo}</Text>
       {texto ? <Text style={styles.texto}>{texto}</Text> : null}

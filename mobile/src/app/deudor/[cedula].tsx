@@ -369,7 +369,7 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   // BOTONES
   acciones: { flexDirection: "row", gap: 10, marginTop: 16, marginBottom: 20 },
   botonEditar: { flex: 1, backgroundColor: c.primarioSuave, padding: 12, borderRadius: 12, alignItems: "center" },
-  botonEditarTexto: { color: c.primario, fontWeight: "600" },
+  botonEditarTexto: { color: c.primarioTexto, fontWeight: "600" },
   botonArchivar: { flex: 1, backgroundColor: c.neutroSuave, padding: 12, borderRadius: 12, alignItems: "center" },
   botonArchivarTexto: { color: c.neutro, fontWeight: "600" },
   botonEliminar: { flex: 1, backgroundColor: c.peligroSuave, padding: 12, borderRadius: 12, alignItems: "center" },
