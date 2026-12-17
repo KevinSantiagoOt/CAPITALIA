@@ -60,7 +60,7 @@ export default function RegistroScreen() {
   };
 
   return (
-    <PantallaAcceso titulo="Crear cuenta" subtitulo="Lleva tus préstamos en orden desde hoy" volver>
+    <PantallaAcceso titulo="Crear cuenta" subtitulo="Lleva tus préstamos en orden desde hoy" volver cargando={cargando}>
       <Campo
         etiqueta="Nombre"
         placeholder="Tu nombre"

@@ -10,7 +10,7 @@ import {
 import * as SecureStore from "expo-secure-store";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { estadoVencimiento, diasHasta } from "@/utils/fechas";
 import { iniciales } from "@/utils/texto";
@@ -18,8 +18,10 @@ import Vacio from "@/components/vacio";
 import { EsqueletoLista } from "@/components/esqueleto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-import { useBarraClara } from "@/theme/barra-estado";
+import { ANCHO_LISTA, columna, useEsTablet } from "@/theme/ancho";
+import { Celda } from "@/components/columnas";
 import { numerosMontos } from "@/theme/fuentes";
+import { useMontos } from "@/theme/montos";
 
 type Cuota = {
   id: string;
@@ -40,7 +42,7 @@ const MESES = [
 export default function CuotasScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
+  const esTablet = useEsTablet();
 
   const { tipo } = useLocalSearchParams<{ tipo: string }>();
   const esVencidas = tipo === "vencidas";
@@ -72,7 +74,7 @@ export default function CuotasScreen() {
     }, [cargar])
   );
 
-  const formatearMonto = (monto: number) => `$${Math.round(monto).toLocaleString("es-CO")}`;
+  const { formatearMonto } = useMontos(); // respeta el ojito de Inicio
 
   const formatearFecha = (fecha: string) =>
     new Date(fecha).toLocaleDateString("es-CO", {
@@ -115,25 +117,27 @@ export default function CuotasScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Banda oscura: flecha para volver y título */}
-      <View style={styles.banda}>
+    <Pantalla>
+      {/* Flecha para volver y título */}
+      <View style={styles.encabezado}>
         <TouchableOpacity style={styles.atras} onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="arrow-back" size={24} color={colores.sobreBanda} />
+          <Ionicons name="arrow-back" size={24} color={colores.texto} />
         </TouchableOpacity>
         <Text style={styles.titulo}>{titulo}</Text>
       </View>
 
-      <View style={styles.hoja}>
+      <View style={styles.contenido}>
         {loading ? (
           <EsqueletoLista cantidad={5} conMonto={false} />
         ) : (
           <FlatList
+            key={esTablet ? "dos" : "una"} // FlatList no deja cambiar las columnas sin volver a crearse
+            numColumns={esTablet ? 2 : 1}
             data={cuotas}
             keyExtractor={(item) => item.id}
-            renderItem={renderCuota}
-            contentContainerStyle={styles.lista}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); cargar(); }} />}
+            renderItem={(fila) => <Celda>{renderCuota(fila)}</Celda>}
+            contentContainerStyle={[styles.lista, esTablet && styles.listaTablet]}
+            refreshControl={<RefreshControl tintColor={colores.primarioTexto} colors={[colores.sobrePrimario]} refreshing={refreshing} onRefresh={() => { setRefreshing(true); cargar(); }} />}
             ListHeaderComponent={
               cuotas.length > 0 ? (
                 <View style={styles.resumen}>
@@ -155,36 +159,29 @@ export default function CuotasScreen() {
           />
         )}
       </View>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.banda },
 
-    // BANDA OSCURA
-    banda: {
+    // ENCABEZADO
+    encabezado: {
+      ...columna(ANCHO_LISTA),
       alignItems: "center",
       justifyContent: "center",
       paddingTop: 12,
-      paddingBottom: 34,
+      paddingBottom: 12,
       paddingHorizontal: 56, // espacio para la flecha
-      minHeight: 70,
+      minHeight: 48,
     },
     atras: { position: "absolute", left: 16, top: 10 },
-    titulo: { fontSize: 17, fontWeight: "bold", color: c.sobreBanda },
+    titulo: { fontSize: 17, fontWeight: "bold", color: c.texto },
 
-    // HOJA
-    hoja: {
-      flex: 1,
-      backgroundColor: c.hoja,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      marginTop: -20,
-      overflow: "hidden",
-    },
-    lista: { padding: 16, paddingBottom: 32 },
+    contenido: { flex: 1 },
+    lista: { ...columna(ANCHO_LISTA), padding: 16, paddingBottom: 32 },
+    listaTablet: { paddingHorizontal: 10 }, // cada tarjeta ya trae 6 a los lados
 
     // RESUMEN
     resumen: { alignItems: "center", marginTop: 8, marginBottom: 20 },
@@ -208,11 +205,11 @@ const crearEstilos = (c: Colores) =>
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: c.neutroSuave,
+      backgroundColor: c.primarioSuave,
       alignItems: "center",
       justifyContent: "center",
     },
-    avatarTexto: { fontSize: 14, fontWeight: "bold", color: c.texto },
+    avatarTexto: { fontSize: 14, fontWeight: "bold", color: c.primarioTexto },
     nombre: { fontSize: 16, fontWeight: "bold", color: c.texto },
     fecha: { fontSize: 13, fontWeight: "600", marginTop: 2 },
     monto: { fontSize: 16, fontWeight: "bold", fontVariant: numerosMontos, color: c.texto },

@@ -12,19 +12,17 @@ import {
   StyleSheet,
 } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api, cerrarSesion } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { crearEstilosFormulario } from "@/theme/formulario";
-import { useBarraClara } from "@/theme/barra-estado";
 
 // ELIMINAR MI CUENTA (Apple y Google lo exigen a las apps que permiten crear cuentas)
 // Explica qué se borra, pide la contraseña y una última confirmación
 export default function EliminarCuentaScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
 
   const [password, setPassword] = useState("");
   const [eliminando, setEliminando] = useState(false);
@@ -56,7 +54,7 @@ export default function EliminarCuentaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Pantalla>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} disabled={eliminando}>
           <Text style={styles.cancelar}>Cancelar</Text>
@@ -66,7 +64,7 @@ export default function EliminarCuentaScreen() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.contenido} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <View style={styles.aviso}>
             <Text style={styles.avisoTitulo}>Esto borra todo y no se puede deshacer</Text>
             <Text style={styles.avisoTexto}>Al eliminar tu cuenta se borran para siempre:</Text>
@@ -88,14 +86,14 @@ export default function EliminarCuentaScreen() {
 
           <TouchableOpacity style={styles.botonEliminar} onPress={confirmar} disabled={eliminando}>
             {eliminando ? (
-              <ActivityIndicator color={colores.sobreBanda} />
+              <ActivityIndicator color={colores.sobreColor} />
             ) : (
               <Text style={[styles.botonTexto, styles.botonEliminarTexto]}>Eliminar mi cuenta</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
@@ -106,6 +104,6 @@ const crearEstilos = (c: Colores) => ({
     avisoTitulo: { color: c.peligro, fontWeight: "bold", fontSize: 16, marginBottom: 6 },
     avisoTexto: { color: c.texto, fontSize: 15, lineHeight: 22 },
     botonEliminar: { backgroundColor: c.peligro, borderRadius: 14, paddingVertical: 18, alignItems: "center", marginTop: 32 },
-    botonEliminarTexto: { color: c.sobreBanda }, // blanco sobre el rojo
+    botonEliminarTexto: { color: c.sobreColor }, // blanco sobre el rojo
   }),
 });

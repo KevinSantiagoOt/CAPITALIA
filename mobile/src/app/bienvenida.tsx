@@ -10,16 +10,15 @@ import {
   NativeScrollEvent,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "expo-image";
+import Pantalla from "@/components/pantalla";
+import LogoAnimado from "@/components/logo-animado";
 import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+import { ANCHO_ACCESO, columna } from "@/theme/ancho";
 import { cambiarNotificaciones } from "@/services/notificaciones";
 import AvisoSuperior from "@/components/aviso-superior";
-
-const LOGO = require("../../assets/images/icon.png");
 
 type Paso = { icono: keyof typeof Ionicons.glyphMap; titulo: string; texto: string };
 
@@ -44,7 +43,7 @@ const PASOS: Paso[] = [
   {
     icono: "notifications-outline",
     titulo: "Te recordamos cada cobro",
-    texto: "Recibe un aviso a las 8 a. m. el día antes y el día que vence cada cuota, y cuando termina un plazo.",
+    texto: "Recibe un aviso a las 8 a. m. el día antes y el día que vence cada cuota, y cuando termina un plazo. Si no te pagan, te lo seguimos recordando.",
   },
 ];
 
@@ -110,7 +109,7 @@ export default function BienvenidaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <Pantalla edges={["top", "bottom"]}>
       <View style={styles.arriba}>
         {!ultima && (
           <TouchableOpacity onPress={() => (desdeAjustes ? router.back() : irA(totalPaginas - 1))} hitSlop={12}>
@@ -129,7 +128,7 @@ export default function BienvenidaScreen() {
       >
         {!desdeAjustes && (
           <View style={[styles.pagina, { width }]}>
-            <Image source={LOGO} style={styles.logo} />
+            <LogoAnimado size={112} style={styles.logo} />
             <Text style={styles.titulo}>{nombre ? `Bienvenido a Capitalia, ${nombre}` : "Bienvenido a Capitalia"}</Text>
             <Text style={styles.texto}>
               Nos encanta tenerte aquí. Desde hoy tus préstamos van a estar claros y al día.
@@ -178,17 +177,16 @@ export default function BienvenidaScreen() {
 
       {/* Al final para que quede encima de todo */}
       <AvisoSuperior texto="Correo verificado" visible={!desdeAjustes} />
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.hoja },
     arriba: { height: 44, alignItems: "flex-end", justifyContent: "center", paddingHorizontal: 24 },
     saltar: { color: c.textoSecundario, fontSize: 16, fontWeight: "600" },
     pagina: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 36 },
-    logo: { width: 112, height: 112, borderRadius: 28, marginBottom: 32 },
+    logo: { marginBottom: 32 },
     circulo: {
       width: 120,
       height: 120,
@@ -199,11 +197,11 @@ const crearEstilos = (c: Colores) =>
       marginBottom: 36,
     },
     titulo: { fontSize: 26, fontWeight: "bold", color: c.texto, textAlign: "center", marginBottom: 14 },
-    texto: { fontSize: 17, lineHeight: 25, color: c.textoSecundario, textAlign: "center" },
+    texto: { maxWidth: ANCHO_ACCESO, fontSize: 17, lineHeight: 25, color: c.textoSecundario, textAlign: "center" },
     puntos: { flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: 28 },
-    punto: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.separador },
+    punto: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.iconoTenue },
     puntoActivo: { width: 24, backgroundColor: c.primarioTexto },
-    abajo: { paddingHorizontal: 24, paddingBottom: 16, minHeight: 110 },
+    abajo: { ...columna(ANCHO_ACCESO), paddingHorizontal: 24, paddingBottom: 16, minHeight: 110 },
     boton: { backgroundColor: c.primario, paddingVertical: 17, borderRadius: 14, alignItems: "center" },
     botonTexto: { color: c.sobrePrimario, fontSize: 17, fontWeight: "600" },
     secundario: { alignItems: "center", paddingVertical: 14 },

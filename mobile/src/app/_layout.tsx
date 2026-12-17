@@ -4,6 +4,7 @@ import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { TemaProvider, useTema } from "@/theme/tema";
+import { MontosProvider } from "@/theme/montos";
 
 // La navegación (barra de pestañas, fondo entre pantallas) también usa los colores del tema
 function Navegacion() {
@@ -15,7 +16,7 @@ function Navegacion() {
       ...base.colors,
       primary: colores.primarioTexto,
       background: colores.fondo,
-      card: colores.tarjeta,
+      card: colores.hoja,
       text: colores.texto,
       border: colores.separador,
     },
@@ -33,7 +34,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <TemaProvider>
-        <Navegacion />
+        <MontosProvider>
+          <Navegacion />
+        </MontosProvider>
       </TemaProvider>
     </SafeAreaProvider>
   );

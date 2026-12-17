@@ -15,15 +15,15 @@ import {
   Switch,
 } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+import { ANCHO_FORM, columna } from "@/theme/ancho";
 import { crearEstilosFormulario } from "@/theme/formulario";
-import { useBarraClara } from "@/theme/barra-estado";
 import AvisoSuperior from "@/components/aviso-superior";
 import AvisoCampo from "@/components/aviso-campo";
 import { errorMonto, errorTasa, errorFechaInicio, errorFechaFin } from "@/utils/validaciones";
@@ -133,7 +133,6 @@ type Props = {
 export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorInicial, onCrearDeudor, aviso, inicial, edicion, onGuardar }: Props) {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
   const [deudor, setDeudor] = useState<{ id: string; nombre: string } | null>(deudorFijo ?? deudorInicial ?? null);
   const [monto, setMonto] = useState(inicial ? String(inicial.monto) : ""); // solo dígitos, ej "2000000"
   const [tasa, setTasa] = useState(inicial && inicial.tasa > 0 ? String(inicial.tasa) : ""); // ej "4.5"
@@ -228,7 +227,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Pantalla>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} disabled={guardando}>
           <Text style={styles.cancelar}>Cancelar</Text>
@@ -238,7 +237,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView ref={scrollRef} style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} style={styles.contenido} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           {/* Deudor: fijo si viene del detalle, seleccionable si viene de la pestaña */}
           <Text style={styles.label}>Deudor *</Text>
           {deudorFijo ? (
@@ -318,7 +317,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
             <Switch
               value={tieneFin}
               onValueChange={setTieneFin}
-              // Apagado: gris visible sobre la hoja blanca (el gris por defecto del iPhone casi no se ve)
+              // Apagado: gris visible sobre el fondo claro (el gris por defecto del iPhone casi no se ve)
               trackColor={{ false: colores.iconoTenue, true: colores.primarioTexto }}
               ios_backgroundColor={colores.iconoTenue}
             />
@@ -400,7 +399,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
         presentationStyle="pageSheet"
         onRequestClose={() => setSelectorAbierto(false)}
       >
-        <View style={styles.container}>
+        <Pantalla edges={[]}>
           <View style={styles.header}>
             <TouchableOpacity onPress={() => setSelectorAbierto(false)}>
               <Text style={styles.cancelar}>Cerrar</Text>
@@ -408,7 +407,7 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
             <Text style={styles.titulo}>Elegir deudor</Text>
             <View style={{ width: 70 }} />
           </View>
-          <View style={styles.hoja}>
+          <View style={[styles.contenido, columna(ANCHO_FORM)]}>
           {/* Crear el deudor sin salir: al guardarlo vuelve a este préstamo con él ya elegido */}
           {onCrearDeudor && (
             <TouchableOpacity
@@ -463,11 +462,11 @@ export default function PrestamoForm({ titulo, textoBoton, deudorFijo, deudorIni
             />
           )}
           </View>
-        </View>
+        </Pantalla>
       </Modal>
 
       {aviso ? <AvisoSuperior texto={aviso} visible /> : null}
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 

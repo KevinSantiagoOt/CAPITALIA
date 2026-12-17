@@ -12,11 +12,10 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { crearEstilosFormulario } from "@/theme/formulario";
-import { useBarraClara } from "@/theme/barra-estado";
 import ReglasPassword from "@/components/reglas-password";
 import { passwordSegura } from "@/utils/password";
 
@@ -28,7 +27,6 @@ const ESPERA_REENVIO = 60; // segundos: el backend no envía otro código antes
 export default function ContrasenaScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilosFormulario(colores), [colores]);
-  useBarraClara();
 
   const [correo, setCorreo] = useState("");
   const [paso, setPaso] = useState<1 | 2>(1);
@@ -84,7 +82,7 @@ export default function ContrasenaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Pantalla>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} disabled={cargando}>
           <Text style={styles.cancelar}>Cancelar</Text>
@@ -94,7 +92,7 @@ export default function ContrasenaScreen() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.contenido} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           {paso === 1 ? (
             <>
               <Text style={[styles.label, { marginTop: 4 }]}>Confirma que eres tú</Text>
@@ -154,6 +152,6 @@ export default function ContrasenaScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Pantalla>
   );
 }

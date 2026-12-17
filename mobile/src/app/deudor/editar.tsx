@@ -2,12 +2,15 @@ import { useState, useEffect } from "react";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api } from "@/services/api";
+import { useTema } from "@/theme/tema";
+import Pantalla from "@/components/pantalla";
 import DeudorForm, { DatosDeudor } from "@/components/deudor-form";
 
 type Deudor = DatosDeudor & { id: string };
 
 // Se abre con router.push({ pathname: "/deudor/editar", params: { cedula } })
 export default function EditarDeudorScreen() {
+  const { colores } = useTema();
   const { cedula } = useLocalSearchParams<{ cedula: string }>();
   const [deudor, setDeudor] = useState<Deudor | null>(null);
   const [loading, setLoading] = useState(true);
@@ -21,17 +24,21 @@ export default function EditarDeudorScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centrado}>
-        <ActivityIndicator size="large" />
-      </View>
+      <Pantalla>
+        <View style={styles.centrado}>
+          <ActivityIndicator size="large" color={colores.primarioTexto} />
+        </View>
+      </Pantalla>
     );
   }
 
   if (!deudor) {
     return (
-      <View style={styles.centrado}>
-        <Text>No se encontró el deudor</Text>
-      </View>
+      <Pantalla>
+        <View style={styles.centrado}>
+          <Text style={{ color: colores.texto }}>No se encontró el deudor</Text>
+        </View>
+      </Pantalla>
     );
   }
 

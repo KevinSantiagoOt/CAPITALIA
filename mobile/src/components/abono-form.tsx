@@ -16,6 +16,7 @@ import { aTextoFecha } from "@/utils/fechas";
 import AvisoCampo from "@/components/aviso-campo";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+import { ANCHO_FORM, columna } from "@/theme/ancho";
 
 type Props = {
   visible: boolean;
@@ -75,66 +76,68 @@ export default function AbonoForm({ visible, prestamoId, saldo, fechaInicio, onC
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={onCerrar} />
         <View style={styles.hoja}>
-          <Text style={styles.titulo}>Registrar abono</Text>
-          <Text style={styles.subtitulo}>Debe {formatearMonto(saldo)}</Text>
+          <View style={styles.hojaContenido}>
+            <Text style={styles.titulo}>Registrar abono</Text>
+            <Text style={styles.subtitulo}>Debe {formatearMonto(saldo)}</Text>
 
-          <Text style={styles.label}>¿Cuánto abonó?</Text>
-          <TextInput
-            style={[styles.input, avisoMonto !== "" && { borderColor: colores.peligro }]}
-            // Se muestra con puntos de miles, pero se guarda solo con dígitos
-            value={monto ? Number(monto).toLocaleString("es-CO") : ""}
-            onChangeText={(t) => { setMonto(t.replace(/\D/g, "")); setError(""); }}
-            placeholder="Ej: 100.000"
-            placeholderTextColor={colores.textoTenue}
-            keyboardType="number-pad"
-            autoFocus
-          />
-          <AvisoCampo texto={avisoMonto} />
-
-          <Text style={styles.label}>¿Qué día?</Text>
-          {Platform.OS === "ios" ? (
-            <DateTimePicker
-              value={fecha}
-              mode="date"
-              display="compact"
-              locale="es-CO"
-              maximumDate={new Date()}
-              minimumDate={fechaInicio}
-              themeVariant={esOscuro ? "dark" : "light"}
-              onValueChange={(_, elegida) => setFecha(elegida)}
-              style={{ alignSelf: "flex-start" }}
+            <Text style={styles.label}>¿Cuánto abonó?</Text>
+            <TextInput
+              style={[styles.input, avisoMonto !== "" && { borderColor: colores.peligro }]}
+              // Se muestra con puntos de miles, pero se guarda solo con dígitos
+              value={monto ? Number(monto).toLocaleString("es-CO") : ""}
+              onChangeText={(t) => { setMonto(t.replace(/\D/g, "")); setError(""); }}
+              placeholder="Ej: 100.000"
+              placeholderTextColor={colores.textoTenue}
+              keyboardType="number-pad"
+              autoFocus
             />
-          ) : (
-            <>
-              <TouchableOpacity style={styles.input} onPress={() => setCalendarioAndroid(true)}>
-                <Text style={{ fontSize: 16, color: colores.texto }}>{mostrarFecha(fecha)}</Text>
+            <AvisoCampo texto={avisoMonto} />
+
+            <Text style={styles.label}>¿Qué día?</Text>
+            {Platform.OS === "ios" ? (
+              <DateTimePicker
+                value={fecha}
+                mode="date"
+                display="compact"
+                locale="es-CO"
+                maximumDate={new Date()}
+                minimumDate={fechaInicio}
+                themeVariant={esOscuro ? "dark" : "light"}
+                onValueChange={(_, elegida) => setFecha(elegida)}
+                style={{ alignSelf: "flex-start" }}
+              />
+            ) : (
+              <>
+                <TouchableOpacity style={styles.input} onPress={() => setCalendarioAndroid(true)}>
+                  <Text style={{ fontSize: 16, color: colores.texto }}>{mostrarFecha(fecha)}</Text>
+                </TouchableOpacity>
+                {calendarioAndroid && (
+                  <DateTimePicker
+                    value={fecha}
+                    mode="date"
+                    maximumDate={new Date()}
+                    minimumDate={fechaInicio}
+                    onValueChange={(_, elegida) => { setCalendarioAndroid(false); setFecha(elegida); }}
+                    onDismiss={() => setCalendarioAndroid(false)}
+                  />
+                )}
+              </>
+            )}
+
+            {error !== "" && <Text style={styles.error}>{error}</Text>}
+
+            <View style={styles.botones}>
+              <TouchableOpacity style={styles.botonCancelar} onPress={onCerrar} disabled={guardando}>
+                <Text style={styles.botonCancelarTexto}>Cancelar</Text>
               </TouchableOpacity>
-              {calendarioAndroid && (
-                <DateTimePicker
-                  value={fecha}
-                  mode="date"
-                  maximumDate={new Date()}
-                  minimumDate={fechaInicio}
-                  onValueChange={(_, elegida) => { setCalendarioAndroid(false); setFecha(elegida); }}
-                  onDismiss={() => setCalendarioAndroid(false)}
-                />
-              )}
-            </>
-          )}
-
-          {error !== "" && <Text style={styles.error}>{error}</Text>}
-
-          <View style={styles.botones}>
-            <TouchableOpacity style={styles.botonCancelar} onPress={onCerrar} disabled={guardando}>
-              <Text style={styles.botonCancelarTexto}>Cancelar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.botonGuardar} onPress={guardar} disabled={guardando}>
-              {guardando ? (
-                <ActivityIndicator color={colores.sobrePrimario} />
-              ) : (
-                <Text style={styles.botonGuardarTexto}>Guardar</Text>
-              )}
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.botonGuardar} onPress={guardar} disabled={guardando}>
+                {guardando ? (
+                  <ActivityIndicator color={colores.sobrePrimario} />
+                ) : (
+                  <Text style={styles.botonGuardarTexto}>Guardar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -145,6 +148,7 @@ export default function AbonoForm({ visible, prestamoId, saldo, fechaInicio, onC
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
     fondo: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }, // oscurece la pantalla de atrás
+    hojaContenido: columna(ANCHO_FORM),
     hoja: {
       backgroundColor: c.hoja,
       borderTopLeftRadius: 28,

@@ -1,30 +1,25 @@
 import { StyleSheet } from "react-native";
 import { Colores } from "./colores";
+import { ANCHO_FORM, columna } from "./ancho";
 
 // ESTILOS COMUNES DE LOS FORMULARIOS (deudor, préstamo, perfil, contraseña)
-// Mismo diseño que las demás pantallas: banda oscura con "Cancelar" y el título,
-// y el formulario en la hoja redondeada (el ScrollView lleva style={styles.hoja})
+// Van dentro de <Pantalla>: arriba "Cancelar" y el título, y debajo el formulario
+// (el ScrollView lleva style={styles.contenido})
 export const crearEstilosFormulario = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.banda },
     header: {
+      ...columna(ANCHO_FORM),
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 34,
+      paddingBottom: 12,
     },
-    cancelar: { color: c.sobreBandaTenue, fontSize: 16, width: 70 },
-    titulo: { fontSize: 17, fontWeight: "bold", color: c.sobreBanda },
-    hoja: {
-      flex: 1,
-      backgroundColor: c.hoja,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      marginTop: -20,
-    },
-    form: { padding: 20, paddingBottom: 40 },
+    cancelar: { color: c.textoSecundario, fontSize: 16, width: 70 },
+    titulo: { fontSize: 17, fontWeight: "bold", color: c.texto },
+    contenido: { flex: 1 },
+    form: { ...columna(ANCHO_FORM), paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
     label: { fontSize: 14, fontWeight: "600", color: c.textoSecundario, marginBottom: 8, marginTop: 16 },
     input: {
       backgroundColor: c.tarjeta,

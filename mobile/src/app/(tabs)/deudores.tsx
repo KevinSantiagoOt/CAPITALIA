@@ -10,7 +10,7 @@ import {
 import * as SecureStore from "expo-secure-store";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import Filtro from "@/components/filtro";
 import Buscador from "@/components/buscador";
@@ -18,7 +18,8 @@ import Vacio from "@/components/vacio";
 import { EsqueletoLista } from "@/components/esqueleto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-import { useBarraClara } from "@/theme/barra-estado";
+import { ANCHO_LISTA, columna, useEsTablet } from "@/theme/ancho";
+import { Celda } from "@/components/columnas";
 import { iniciales, coincide } from "@/utils/texto";
 
 type PrestamoResumen = {
@@ -36,7 +37,7 @@ type Deudor = {
 export default function DeudoresScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
+  const esTablet = useEsTablet();
 
   const [deudores, setDeudores] = useState<Deudor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,14 +106,13 @@ export default function DeudoresScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Banda oscura: solo el título */}
-      <View style={styles.banda}>
+    <Pantalla>
+      <View style={styles.encabezado}>
         <Text style={styles.titulo}>Deudores</Text>
       </View>
 
-      {/* Hoja redondeada con el selector y la lista */}
-      <View style={styles.hoja}>
+      {/* Selector y lista */}
+      <View style={styles.contenido}>
         <Filtro
           opciones={[
             { valor: "todos", texto: "Todos" },
@@ -130,12 +130,14 @@ export default function DeudoresScreen() {
           <EsqueletoLista conMonto={false} />
         ) : (
           <FlatList
+            key={esTablet ? "dos" : "una"} // FlatList no deja cambiar las columnas sin volver a crearse
+            numColumns={esTablet ? 2 : 1}
             data={visibles}
             keyExtractor={(item) => item.id}
-            renderItem={renderDeudor}
-            contentContainerStyle={styles.lista}
+            renderItem={(fila) => <Celda>{renderDeudor(fila)}</Celda>}
+            contentContainerStyle={[styles.lista, esTablet && styles.listaTablet]}
             keyboardShouldPersistTaps="handled"
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            refreshControl={<RefreshControl tintColor={colores.primarioTexto} colors={[colores.sobrePrimario]} refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={
               busqueda ? (
                 <Vacio icono="search" titulo="Sin resultados" texto={`Ningún deudor coincide con "${busqueda}".`} />
@@ -152,7 +154,7 @@ export default function DeudoresScreen() {
             }
             ListFooterComponent={
               vista === "todos" && visibles.length > 0 && !busqueda ? (
-                <TouchableOpacity style={styles.botonNuevo} onPress={() => router.push("/deudor/nuevo")}>
+                <TouchableOpacity style={[styles.botonNuevo, esTablet && { marginHorizontal: 6 }]} onPress={() => router.push("/deudor/nuevo")}>
                   <Ionicons name="add" size={22} color={colores.texto} />
                   <Text style={styles.botonNuevoTexto}>Nuevo deudor</Text>
                 </TouchableOpacity>
@@ -161,28 +163,18 @@ export default function DeudoresScreen() {
           />
         )}
       </View>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.banda },
+    encabezado: { ...columna(ANCHO_LISTA), paddingHorizontal: 16, paddingTop: 14 },
+    titulo: { fontSize: 28, fontWeight: "700", color: c.texto },
 
-    // BANDA OSCURA
-    banda: { alignItems: "center", paddingTop: 12, paddingBottom: 34, paddingHorizontal: 16 },
-    titulo: { fontSize: 17, fontWeight: "bold", color: c.sobreBanda },
-
-    // HOJA
-    hoja: {
-      flex: 1,
-      backgroundColor: c.hoja,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      marginTop: -20,
-      overflow: "hidden",
-    },
-    lista: { padding: 16, paddingBottom: 32 },
+    contenido: { flex: 1 },
+    lista: { ...columna(ANCHO_LISTA), padding: 16, paddingBottom: 32 },
+    listaTablet: { paddingHorizontal: 10 }, // cada tarjeta ya trae 6 a los lados
 
     card: {
       flexDirection: "row",
@@ -199,11 +191,11 @@ const crearEstilos = (c: Colores) =>
       width: 38,
       height: 38,
       borderRadius: 19,
-      backgroundColor: c.neutroSuave,
+      backgroundColor: c.primarioSuave,
       alignItems: "center",
       justifyContent: "center",
     },
-    avatarTexto: { fontSize: 14, fontWeight: "bold", color: c.texto },
+    avatarTexto: { fontSize: 14, fontWeight: "bold", color: c.primarioTexto },
     nombre: { flex: 1, fontSize: 16, fontWeight: "bold", color: c.texto },
     badge: { backgroundColor: c.avisoSuave, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
     badgeText: { color: c.aviso, fontSize: 12, fontWeight: "600" },

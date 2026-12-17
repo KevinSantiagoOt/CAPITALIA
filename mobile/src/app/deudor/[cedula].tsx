@@ -10,12 +10,14 @@ import {
 } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-import { useBarraClara } from "@/theme/barra-estado";
+import { ANCHO_LISTA, columna } from "@/theme/ancho";
+import Columnas from "@/components/columnas";
 import { numerosMontos } from "@/theme/fuentes";
+import { useMontos } from "@/theme/montos";
 import { iniciales } from "@/utils/texto";
 
 type Prestamo = {
@@ -40,7 +42,7 @@ type DeudorDetalle = {
 export default function DetalleDeudorScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
+  const { formatearMonto } = useMontos(); // respeta el ojito de Inicio
 
   const { cedula } = useLocalSearchParams<{ cedula: string }>();
   const [deudor, setDeudor] = useState<DeudorDetalle | null>(null);
@@ -155,8 +157,6 @@ export default function DetalleDeudorScreen() {
     ]);
   };
 
-  const formatearMonto = (monto: string) => `$${Number(monto).toLocaleString("es-CO")}`;
-
   const formatearFecha = (fecha: string | null) => {
     if (!fecha) return "Sin fecha fin";
     return new Date(fecha).toLocaleDateString("es-CO", {
@@ -169,164 +169,159 @@ export default function DetalleDeudorScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ActivityIndicator size="large" color={colores.sobreBanda} style={{ marginTop: 40 }} />
-      </SafeAreaView>
+      <Pantalla>
+        <ActivityIndicator size="large" color={colores.texto} style={{ marginTop: 40 }} />
+      </Pantalla>
     );
   }
 
   if (!deudor) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.banda}>
+      <Pantalla>
+        <View style={styles.encabezado}>
           <TouchableOpacity style={styles.atras} onPress={() => router.back()} hitSlop={12}>
-            <Ionicons name="arrow-back" size={24} color={colores.sobreBanda} />
+            <Ionicons name="arrow-back" size={24} color={colores.texto} />
           </TouchableOpacity>
         </View>
-        <View style={[styles.hoja, styles.centrado]}>
+        <View style={[styles.contenido, styles.centrado]}>
           <Text style={{ color: colores.texto }}>No se encontró el deudor</Text>
         </View>
-      </SafeAreaView>
+      </Pantalla>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Fondo de la hoja en la mitad de abajo: al estirar la lista hacia arriba no asoma la banda negra */}
-      <View style={styles.fondoInferior} />
-
-      {/* Banda oscura: flecha para volver y título */}
-      <View style={styles.banda}>
+    <Pantalla>
+      {/* Flecha para volver y título */}
+      <View style={styles.encabezado}>
         <TouchableOpacity style={styles.atras} onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="arrow-back" size={24} color={colores.sobreBanda} />
+          <Ionicons name="arrow-back" size={24} color={colores.texto} />
         </TouchableOpacity>
         <Text style={styles.titulo}>Deudor</Text>
       </View>
 
-      <ScrollView style={styles.hoja} contentContainerStyle={styles.hojaContenido}>
-        {/* Encabezado: círculo con iniciales y nombre */}
-        <View style={styles.perfil}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarTexto}>{iniciales(deudor.nombre)}</Text>
-          </View>
-          <Text style={styles.nombre}>{deudor.nombre}</Text>
-          {deudor.archivado && (
-            <View style={styles.badgeArchivado}>
-              <Text style={styles.badgeArchivadoTexto}>Archivado</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Datos del deudor */}
-        <View style={styles.datos}>
-          <View style={styles.dato}>
-            <Text style={styles.datoLabel}>Cédula</Text>
-            <Text style={styles.datoValor}>{deudor.cedula}</Text>
-          </View>
-          <View style={styles.dato}>
-            <Text style={styles.datoLabel}>Teléfono</Text>
-            <Text style={styles.datoValor}>{deudor.telefono || "Sin teléfono"}</Text>
-          </View>
-          {deudor.direccion && (
-            <View style={[styles.dato, styles.datoCompleto]}>
-              <Text style={styles.datoLabel}>Dirección</Text>
-              <Text style={styles.datoValor}>{deudor.direccion}</Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.acciones}>
-          <TouchableOpacity
-            style={styles.botonEditar}
-            onPress={() => router.push({ pathname: "/deudor/editar", params: { cedula: deudor.cedula } })}
-          >
-            <Text style={styles.botonEditarTexto}>Editar</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.botonArchivar} onPress={cambiarArchivado}>
-            <Text style={styles.botonArchivarTexto}>{deudor.archivado ? "Desarchivar" : "Archivar"}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.botonEliminar} onPress={eliminar}>
-            <Text style={styles.botonEliminarTexto}>Eliminar</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.seccionTitulo}>Préstamos</Text>
-
-        {deudor.prestamos.length === 0 && <Text style={styles.vacio}>Sin préstamos registrados</Text>}
-
-        {deudor.prestamos.map((item) => {
-          const activo = item.estado === "activo";
-          const interesMensual = (Number(item.montoCapital) * Number(item.tasaInteres)) / 100;
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.prestamoCard}
-              onPress={() => router.push(`/prestamo/${item.id}`)}
-            >
-              <View style={styles.prestamoFila}>
-                <Text style={styles.monto}>{formatearMonto(item.montoCapital)}</Text>
-                <View style={[styles.badge, activo ? styles.badgeActivo : styles.badgeCerrado]}>
-                  <Text style={[styles.badgeTexto, activo ? styles.badgeTextoActivo : styles.badgeTextoCerrado]}>
-                    {item.estado.charAt(0).toUpperCase() + item.estado.slice(1)}
-                  </Text>
-                </View>
+      <ScrollView style={styles.contenido} contentContainerStyle={styles.contenidoLista}>
+        <Columnas separacion={24}>
+          <>
+            {/* Encabezado: círculo con iniciales y nombre */}
+            <View style={styles.perfil}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarTexto}>{iniciales(deudor.nombre)}</Text>
               </View>
-              <Text style={styles.detalle}>
-                {Number(item.tasaInteres) === 0
-                  ? "Préstamo sin interés"
-                  : `Interés ${item.tasaInteres}% · ${formatearMonto(String(interesMensual))} al mes`}
-              </Text>
-              <Text style={styles.fechas}>
-                Desde {formatearFecha(item.fechaInicio)}
-                {item.fechaFinPlazo ? ` hasta ${formatearFecha(item.fechaFinPlazo)}` : " · Sin fecha fin"}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+              <Text style={styles.nombre}>{deudor.nombre}</Text>
+              {deudor.archivado && (
+                <View style={styles.badgeArchivado}>
+                  <Text style={styles.badgeArchivadoTexto}>Archivado</Text>
+                </View>
+              )}
+            </View>
 
-        <TouchableOpacity
-          style={styles.botonNuevo}
-          onPress={() =>
-            router.push({
-              pathname: "/prestamo/nuevo",
-              params: { deudorId: deudor.id, deudorNombre: deudor.nombre },
-            })
-          }
-        >
-          <Ionicons name="add" size={22} color={colores.texto} />
-          <Text style={styles.botonNuevoTexto}>Nuevo préstamo</Text>
-        </TouchableOpacity>
+            {/* Datos del deudor */}
+            <View style={styles.datos}>
+              <View style={styles.dato}>
+                <Text style={styles.datoLabel}>Cédula</Text>
+                <Text style={styles.datoValor}>{deudor.cedula}</Text>
+              </View>
+              <View style={styles.dato}>
+                <Text style={styles.datoLabel}>Teléfono</Text>
+                <Text style={styles.datoValor}>{deudor.telefono || "Sin teléfono"}</Text>
+              </View>
+              {deudor.direccion && (
+                <View style={[styles.dato, styles.datoCompleto]}>
+                  <Text style={styles.datoLabel}>Dirección</Text>
+                  <Text style={styles.datoValor}>{deudor.direccion}</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.acciones}>
+              <TouchableOpacity
+                style={styles.botonEditar}
+                onPress={() => router.push({ pathname: "/deudor/editar", params: { cedula: deudor.cedula } })}
+              >
+                <Text style={styles.botonEditarTexto}>Editar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.botonArchivar} onPress={cambiarArchivado}>
+                <Text style={styles.botonArchivarTexto}>{deudor.archivado ? "Desarchivar" : "Archivar"}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.botonEliminar} onPress={eliminar}>
+                <Text style={styles.botonEliminarTexto}>Eliminar</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+
+          <>
+            <Text style={styles.seccionTitulo}>Préstamos</Text>
+
+            {deudor.prestamos.length === 0 && <Text style={styles.vacio}>Sin préstamos registrados</Text>}
+
+            {deudor.prestamos.map((item) => {
+              const activo = item.estado === "activo";
+              const interesMensual = (Number(item.montoCapital) * Number(item.tasaInteres)) / 100;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.prestamoCard}
+                  onPress={() => router.push(`/prestamo/${item.id}`)}
+                >
+                  <View style={styles.prestamoFila}>
+                    <Text style={styles.monto}>{formatearMonto(item.montoCapital)}</Text>
+                    <View style={[styles.badge, activo ? styles.badgeActivo : styles.badgeCerrado]}>
+                      <Text style={[styles.badgeTexto, activo ? styles.badgeTextoActivo : styles.badgeTextoCerrado]}>
+                        {item.estado.charAt(0).toUpperCase() + item.estado.slice(1)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.detalle}>
+                    {Number(item.tasaInteres) === 0
+                      ? "Préstamo sin interés"
+                      : `Interés ${item.tasaInteres}% · ${formatearMonto(String(interesMensual))} al mes`}
+                  </Text>
+                  <Text style={styles.fechas}>
+                    Desde {formatearFecha(item.fechaInicio)}
+                    {item.fechaFinPlazo ? ` hasta ${formatearFecha(item.fechaFinPlazo)}` : " · Sin fecha fin"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            <TouchableOpacity
+              style={styles.botonNuevo}
+              onPress={() =>
+                router.push({
+                  pathname: "/prestamo/nuevo",
+                  params: { deudorId: deudor.id, deudorNombre: deudor.nombre },
+                })
+              }
+            >
+              <Ionicons name="add" size={22} color={colores.texto} />
+              <Text style={styles.botonNuevoTexto}>Nuevo préstamo</Text>
+            </TouchableOpacity>
+          </>
+        </Columnas>
       </ScrollView>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
 const crearEstilos = (c: Colores) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.banda },
   centrado: { justifyContent: "center", alignItems: "center" },
-  fondoInferior: { position: "absolute", left: 0, right: 0, bottom: 0, height: "50%", backgroundColor: c.hoja },
 
-  // BANDA OSCURA
-  banda: {
+  // ENCABEZADO
+  encabezado: {
+    ...columna(ANCHO_LISTA),
     alignItems: "center",
     justifyContent: "center",
     paddingTop: 12,
-    paddingBottom: 34,
+    paddingBottom: 12,
     paddingHorizontal: 56, // espacio para la flecha
-    minHeight: 70,
+    minHeight: 48,
   },
   atras: { position: "absolute", left: 16, top: 10 },
-  titulo: { fontSize: 17, fontWeight: "bold", color: c.sobreBanda },
+  titulo: { fontSize: 17, fontWeight: "bold", color: c.texto },
 
-  // HOJA
-  hoja: {
-    flex: 1,
-    backgroundColor: c.hoja,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    marginTop: -20,
-  },
-  hojaContenido: { padding: 16, paddingBottom: 40 },
+  contenido: { flex: 1 },
+  contenidoLista: { ...columna(ANCHO_LISTA), padding: 16, paddingBottom: 40 },
 
   // PERFIL
   perfil: { alignItems: "center", marginTop: 8 },
@@ -334,11 +329,11 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: c.destacada,
+    backgroundColor: c.primarioSuave,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarTexto: { fontSize: 26, fontWeight: "bold", color: c.sobreBanda },
+  avatarTexto: { fontSize: 26, fontWeight: "bold", color: c.primarioTexto },
   nombre: { fontSize: 22, fontWeight: "bold", color: c.texto, marginTop: 12, textAlign: "center" },
   badgeArchivado: {
     backgroundColor: c.neutroSuave,

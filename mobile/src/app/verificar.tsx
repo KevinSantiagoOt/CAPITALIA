@@ -49,7 +49,7 @@ export default function VerificarScreen() {
   };
 
   return (
-    <PantallaAcceso titulo="Confirma tu correo" subtitulo={`Escribe el código de 6 números que enviamos a ${email}`} volver>
+    <PantallaAcceso titulo="Confirma tu correo" subtitulo={`Escribe el código de 6 números que enviamos a ${email}`} volver cargando={cargando}>
       <Campo
         etiqueta="Código"
         placeholder="000000"

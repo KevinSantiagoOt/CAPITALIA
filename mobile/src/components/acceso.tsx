@@ -12,15 +12,13 @@ import {
   Platform,
   Linking,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
+import LogoAnimado from "@/components/logo-animado";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Image } from "expo-image";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-
-// El ícono de la app (assets/images/icon.png)
-const LOGO = require("../../assets/images/icon.png");
+import { ANCHO_ACCESO, columna, useEsTablet } from "@/theme/ancho";
 
 // PIEZAS COMPARTIDAS DE LAS PANTALLAS DE ACCESO
 // (login, crear cuenta, confirmar correo, recuperar contraseña): mismo logo, campos, error y botón
@@ -31,22 +29,26 @@ const useEstilos = () => {
 };
 
 // PANTALLA: logo, título, subtítulo y el contenido. Con "volver" muestra la flecha para regresar
+// y con "cargando" las flechas del logo giran más rápido
 export function PantallaAcceso({
   titulo,
   subtitulo,
   volver,
+  cargando,
   children,
 }: {
   titulo: string;
   subtitulo?: string;
   volver?: boolean;
+  cargando?: boolean;
   children: React.ReactNode;
 }) {
   const { c, styles } = useEstilos();
+  const esTablet = useEsTablet();
   return (
-    <SafeAreaView style={styles.container}>
+    <Pantalla edges={["top", "bottom"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.scroll, esTablet && { justifyContent: "center" }]} keyboardShouldPersistTaps="handled">
           {volver && (
             <TouchableOpacity style={styles.volver} onPress={() => router.back()} hitSlop={12}>
               <Ionicons name="arrow-back" size={24} color={c.texto} />
@@ -55,8 +57,7 @@ export function PantallaAcceso({
 
           {/* Logo: el mismo ícono de la app ("Préstamo que vuelve"), con su fondo oscuro
               redondeado, así se ve igual en modo claro y oscuro */}
-          <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="Capitalia" />
-
+          <LogoAnimado cargando={cargando} style={styles.logo} />
 
           <Text style={styles.titulo}>{titulo}</Text>
           {subtitulo ? <Text style={styles.subtitulo}>{subtitulo}</Text> : <View style={{ height: 28 }} />}
@@ -64,7 +65,7 @@ export function PantallaAcceso({
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
@@ -194,13 +195,16 @@ export function CasillaLegal({
   );
 }
 
-// Empuja lo que sigue (el botón) hacia abajo de la pantalla
-export const Separador = () => <View style={{ flex: 1, minHeight: 32 }} />;
+// Empuja lo que sigue (el botón) hacia abajo de la pantalla. En la tablet quedaría muy lejos de los
+// campos: allí solo deja un espacio y todo va centrado
+export function Separador() {
+  const esTablet = useEsTablet();
+  return <View style={esTablet ? { height: 32 } : { flex: 1, minHeight: 32 }} />;
+}
 
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.hoja },
-    scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 48, paddingBottom: 16 },
+    scroll: { ...columna(ANCHO_ACCESO), flexGrow: 1, paddingHorizontal: 24, paddingTop: 48, paddingBottom: 16 },
     volver: { position: "absolute", left: 20, top: 16, zIndex: 1 },
 
     // CASILLA DE CREAR CUENTA
@@ -218,7 +222,7 @@ const crearEstilos = (c: Colores) =>
     casillaTexto: { flex: 1, fontSize: 14, lineHeight: 21, color: c.textoSecundario },
 
     // LOGO
-    logo: { alignSelf: "center", width: 88, height: 88, borderRadius: 22 },
+    logo: { alignSelf: "center" },
 
     titulo: { fontSize: 28, fontWeight: "bold", textAlign: "center", marginTop: 24, color: c.texto },
     subtitulo: { fontSize: 15, lineHeight: 22, textAlign: "center", marginTop: 8, marginBottom: 32, color: c.textoSecundario },

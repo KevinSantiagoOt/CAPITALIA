@@ -12,11 +12,10 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { crearEstilosFormulario } from "@/theme/formulario";
-import { useBarraClara } from "@/theme/barra-estado";
 import AvisoCampo from "@/components/aviso-campo";
 import {
   LARGOS_DEUDOR,
@@ -50,7 +49,6 @@ type Props = {
 export default function DeudorForm({ titulo, textoBoton, inicial, onGuardar }: Props) {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilosFormulario(colores), [colores]);
-  useBarraClara();
 
   const [nombre, setNombre] = useState(inicial?.nombre ?? "");
   const [cedula, setCedula] = useState(inicial?.cedula ?? "");
@@ -121,7 +119,7 @@ export default function DeudorForm({ titulo, textoBoton, inicial, onGuardar }: P
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Pantalla>
       {/* Encabezado propio, porque el Stack raíz tiene headerShown: false */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} disabled={guardando}>
@@ -136,7 +134,7 @@ export default function DeudorForm({ titulo, textoBoton, inicial, onGuardar }: P
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView ref={scrollRef} style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} style={styles.contenido} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <Text style={styles.label}>Nombre *</Text>
           <TextInput
             style={[styles.input, avisoNombre !== "" && styles.inputError]}
@@ -197,7 +195,7 @@ export default function DeudorForm({ titulo, textoBoton, inicial, onGuardar }: P
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 

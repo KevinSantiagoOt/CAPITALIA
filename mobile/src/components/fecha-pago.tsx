@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal, Platform } from "react
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+import { ANCHO_FORM, columna } from "@/theme/ancho";
 
 type Props = {
   visible: boolean;
@@ -42,24 +43,26 @@ export default function FechaPago({ visible, onCancelar, onConfirmar }: Props) {
     <Modal transparent animationType="slide" onRequestClose={onCancelar}>
       <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={onCancelar} />
       <View style={styles.hoja}>
-        <Text style={styles.titulo}>¿Qué día pagó?</Text>
-        <DateTimePicker
-          value={fecha}
-          mode="date"
-          display="inline"
-          locale="es-CO"
-          maximumDate={new Date()}
-          themeVariant={esOscuro ? "dark" : "light"}
-          accentColor={colores.primarioTexto}
-          onValueChange={(_, elegida) => setFecha(elegida)}
-        />
-        <View style={styles.botones}>
-          <TouchableOpacity style={styles.botonCancelar} onPress={onCancelar}>
-            <Text style={styles.botonCancelarTexto}>Cancelar</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.botonGuardar} onPress={() => onConfirmar(fecha)}>
-            <Text style={styles.botonGuardarTexto}>Guardar</Text>
-          </TouchableOpacity>
+        <View style={styles.hojaContenido}>
+          <Text style={styles.titulo}>¿Qué día pagó?</Text>
+          <DateTimePicker
+            value={fecha}
+            mode="date"
+            display="inline"
+            locale="es-CO"
+            maximumDate={new Date()}
+            themeVariant={esOscuro ? "dark" : "light"}
+            accentColor={colores.primarioTexto}
+            onValueChange={(_, elegida) => setFecha(elegida)}
+          />
+          <View style={styles.botones}>
+            <TouchableOpacity style={styles.botonCancelar} onPress={onCancelar}>
+              <Text style={styles.botonCancelarTexto}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.botonGuardar} onPress={() => onConfirmar(fecha)}>
+              <Text style={styles.botonGuardarTexto}>Guardar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </Modal>
@@ -69,6 +72,7 @@ export default function FechaPago({ visible, onCancelar, onConfirmar }: Props) {
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
     fondo: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }, // oscurece la pantalla de atrás
+    hojaContenido: columna(ANCHO_FORM),
     hoja: {
       backgroundColor: c.hoja,
       borderTopLeftRadius: 28,

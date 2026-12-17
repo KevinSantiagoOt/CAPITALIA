@@ -48,7 +48,7 @@ export default function PantallaInicio(){
 
   // DISEÑO DE LA PANTALLA DE INICIO DE SESION
   return (
-    <PantallaAcceso titulo="Bienvenido a Capitalia" subtitulo="Tus préstamos, claros y al día">
+    <PantallaAcceso titulo="Bienvenido a Capitalia" subtitulo="Tus préstamos, claros y al día" cargando={loading}>
       <Campo
         etiqueta="Correo"
         placeholder="tucorreo@ejemplo.com"

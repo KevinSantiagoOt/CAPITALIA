@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api } from "@/services/api";
+import { useTema } from "@/theme/tema";
+import Pantalla from "@/components/pantalla";
 import PrestamoForm, { desdeTextoFecha } from "@/components/prestamo-form";
 
 type Prestamo = {
@@ -17,6 +19,7 @@ type Prestamo = {
 
 // Se abre con router.push({ pathname: "/prestamo/editar", params: { id } })
 export default function EditarPrestamoScreen() {
+  const { colores } = useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [prestamo, setPrestamo] = useState<Prestamo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -30,17 +33,21 @@ export default function EditarPrestamoScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centrado}>
-        <ActivityIndicator size="large" />
-      </View>
+      <Pantalla>
+        <View style={styles.centrado}>
+          <ActivityIndicator size="large" color={colores.primarioTexto} />
+        </View>
+      </Pantalla>
     );
   }
 
   if (!prestamo) {
     return (
-      <View style={styles.centrado}>
-        <Text>No se encontró el préstamo</Text>
-      </View>
+      <Pantalla>
+        <View style={styles.centrado}>
+          <Text style={{ color: colores.texto }}>No se encontró el préstamo</Text>
+        </View>
+      </Pantalla>
     );
   }
 

@@ -10,15 +10,16 @@ import {
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { estadoPlazo, estadoVencimiento } from "@/utils/fechas";
 import { iniciales } from "@/utils/texto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-import { useBarraClara } from "@/theme/barra-estado";
+import { ANCHO_LISTA, columna, useEsTablet } from "@/theme/ancho";
+import Columnas from "@/components/columnas";
 import { numerosMontos } from "@/theme/fuentes";
-import { luzFondo, luzTarjeta } from "@/theme/luz";
+import { useMontos } from "@/theme/montos";
 import { saldoPendiente } from "@/utils/abonos";
 import { Bloque } from "@/components/esqueleto";
 import NumeroAnimado from "@/components/numero-animado";
@@ -46,15 +47,14 @@ type PrestamoActivo = {
   abonos?: { monto: string }[]; // préstamos sin interés
 };
 
-const PROXIMAS_VISIBLES = 4; // las demás están en "Ver todas"
+const PROXIMAS_VISIBLES = 4; // 6 en la tablet; las demás están en "Ver todas"
 
-// INICIO: fondo casi negro con una luz verde (theme/luz.ts) y un solo protagonista, los intereses del mes.
-//  - Modo oscuro: la luz y las tarjetas translúcidas ocupan toda la pantalla
-//  - Modo claro: la luz va solo en la parte de arriba; abajo, la hoja blanca de las demás pantallas
+// INICIO: un solo protagonista, los intereses del mes; debajo, lo urgente y las próximas cuotas
 export default function HomeScreen() {
-  const { colores, esOscuro } = useTema();
-  useBarraClara();
-  const styles = useMemo(() => crearEstilos(colores, esOscuro), [colores, esOscuro]);
+  const { colores } = useTema();
+  const styles = useMemo(() => crearEstilos(colores), [colores]);
+  const esTablet = useEsTablet(); // la tarjeta principal y las cifras van lado a lado, y las cuotas en dos columnas
+  const { formatearMonto, ocultos, alternar } = useMontos(); // el ojito: oculta los montos en toda la app
 
   const [userName, setUserName] = useState("");
   const [vencidas, setVencidas] = useState<Cuota[]>([]);
@@ -129,8 +129,6 @@ export default function HomeScreen() {
     cargarDatos();
   };
 
-  const formatearMonto = (monto: string | number) => `$${Math.round(Number(monto)).toLocaleString("es-CO")}`;
-
   // RESUMEN "ASI VAN TUS PRESTAMOS"
   // Si ya devolvió el capital, ese préstamo solo debe cuotas: no cuenta como capital afuera
   const capitalPrestado = activos
@@ -174,27 +172,28 @@ export default function HomeScreen() {
   // Mientras carga: la misma forma de la pantalla con bloques que "respiran" (esqueleto)
   if (loading) {
     return (
-      <View style={styles.container} accessibilityLabel="Cargando">
-        <View style={styles.luz} />
-        <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+      <Pantalla>
+        <View style={{ flex: 1 }} accessibilityLabel="Cargando">
           <View style={styles.arriba}>
             {encabezado}
-            <View style={[styles.principal, luzTarjeta]}>
-              <Bloque sobreOscuro style={{ height: 14, width: 150 }} />
-              <Bloque sobreOscuro style={{ height: 38, width: 210, marginTop: 14, borderRadius: 10 }} />
-              <Bloque sobreOscuro style={{ height: 6, marginTop: 20 }} />
-              <Bloque sobreOscuro style={{ height: 12, width: 130, marginTop: 14 }} />
+            <View style={esTablet && styles.resumenTablet}>
+            <View style={[styles.principal, esTablet && styles.principalTablet]}>
+              <Bloque style={{ height: 14, width: 150 }} />
+              <Bloque style={{ height: 38, width: 210, marginTop: 14, borderRadius: 10 }} />
+              <Bloque style={{ height: 6, marginTop: 20 }} />
+              <Bloque style={{ height: 12, width: 130, marginTop: 14 }} />
             </View>
-            <View style={styles.cifras}>
-              <Bloque sobreOscuro style={{ flex: 1, height: 70, borderRadius: 16 }} />
-              <Bloque sobreOscuro style={{ flex: 1, height: 70, borderRadius: 16 }} />
+            <View style={[styles.cifras, esTablet && styles.cifrasTablet]}>
+              <Bloque style={{ flex: 1, height: 70, borderRadius: 16 }} />
+              <Bloque style={{ flex: 1, height: 70, borderRadius: 16 }} />
+            </View>
             </View>
           </View>
           <View style={[styles.abajo, { gap: 10, paddingTop: 28 }]}>
             {[0, 1, 2].map((i) => <Bloque key={i} style={{ height: 66, borderRadius: 16 }} />)}
           </View>
-        </SafeAreaView>
-      </View>
+        </View>
+      </Pantalla>
     );
   }
 
@@ -255,6 +254,7 @@ export default function HomeScreen() {
         <>
           <Text style={styles.seccionTitulo}>Plazos vencidos</Text>
           <View style={styles.lista}>
+            <Columnas entreFilas={10}>
             {plazosVencidos.map((p) =>
               fila({
                 id: p.id,
@@ -265,6 +265,7 @@ export default function HomeScreen() {
                 onPress: () => router.push(`/prestamo/${p.id}`),
               })
             )}
+            </Columnas>
           </View>
         </>
       )}
@@ -285,7 +286,8 @@ export default function HomeScreen() {
             {formatearMonto(totalProximas)} en {plural(proximas.length, "cuota")} de {mes}
           </Text>
           <View style={styles.lista}>
-            {proximas.slice(0, PROXIMAS_VISIBLES).map((c) => {
+            <Columnas entreFilas={10}>
+            {proximas.slice(0, esTablet ? 6 : PROXIMAS_VISIBLES).map((c) => {
               const esHoy = estadoVencimiento(c.fechaVencimiento) === "hoy";
               return fila({
                 id: c.id,
@@ -296,6 +298,7 @@ export default function HomeScreen() {
                 onPress: () => router.push(`/prestamo/${c.prestamoId}`),
               });
             })}
+            </Columnas>
           </View>
         </>
       )}
@@ -303,24 +306,27 @@ export default function HomeScreen() {
   );
 
   return (
-    <View style={styles.container}>
-      {/* La luz queda fija detrás: el contenido se desliza por encima */}
-      <View style={styles.luz} />
-      {/* Modo claro: blanco en la mitad de abajo, para que al estirar la lista no asome el fondo oscuro */}
-      {!esOscuro && <View style={styles.fondoInferior} />}
-      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+    <Pantalla>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colores.sobreBanda} />}
+          refreshControl={<RefreshControl tintColor={colores.primarioTexto} colors={[colores.sobrePrimario]} refreshing={refreshing} onRefresh={onRefresh} />}
         >
           <View style={styles.arriba}>
             {encabezado}
 
             {/* PROTAGONISTA: de las cuotas que vencen este mes, cuánto ya se cobró */}
-            <View style={[styles.principal, luzTarjeta]}>
+            <View style={esTablet && styles.resumenTablet}>
+            <View style={[styles.principal, esTablet && styles.principalTablet]}>
               <View style={styles.principalArriba}>
                 <Text style={styles.principalTitulo}>Intereses de {mes}</Text>
-                {esperadoMes > 0 && <Text style={styles.principalPorcentaje}>{Math.round(progreso * 100)} %</Text>}
+                <TouchableOpacity
+                  onPress={alternar}
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel={ocultos ? "Mostrar montos" : "Ocultar montos"}
+                >
+                  <Ionicons name={ocultos ? "eye-off-outline" : "eye-outline"} size={22} color={colores.primarioTexto} />
+                </TouchableOpacity>
               </View>
               <NumeroAnimado
                 valor={cobradoMes}
@@ -341,7 +347,7 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <View style={styles.cifras}>
+            <View style={[styles.cifras, esTablet && styles.cifrasTablet]}>
               <View style={styles.cifra}>
                 <Text style={styles.cifraTitulo}>Capital prestado</Text>
                 <Text style={styles.cifraValor} numberOfLines={1} adjustsFontSizeToFit>{formatearMonto(capitalPrestado)}</Text>
@@ -351,65 +357,58 @@ export default function HomeScreen() {
                 <Text style={styles.cifraValor}>{activos.length}</Text>
               </View>
             </View>
+            </View>
           </View>
 
           <View style={styles.abajo}>{contenido}</View>
         </ScrollView>
-      </SafeAreaView>
-    </View>
+    </Pantalla>
   );
 }
 
-const crearEstilos = (c: Colores, esOscuro: boolean) =>
+const crearEstilos = (c: Colores) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.noche },
-    luz: { position: "absolute", top: 0, left: 0, right: 0, height: 520, pointerEvents: "none", ...luzFondo },
-    fondoInferior: { position: "absolute", left: 0, right: 0, bottom: 0, height: "40%", backgroundColor: c.hoja },
-
-    // ARRIBA (siempre sobre oscuro)
-    arriba: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: esOscuro ? 8 : 44 },
-    fecha: { fontSize: 14, color: c.sobreBandaTenue },
-    saludo: { fontSize: 28, fontWeight: "700", color: c.sobreBanda, marginTop: 4 },
+    // ARRIBA
+    arriba: { ...columna(ANCHO_LISTA), paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+    fecha: { fontSize: 14, color: c.textoSecundario },
+    saludo: { fontSize: 28, fontWeight: "700", color: c.texto, marginTop: 4 },
 
     principal: {
       borderRadius: 22,
       borderWidth: 1,
-      borderColor: c.vidrioFuerte,
+      borderColor: c.bordeLuz,
+      backgroundImage: c.luzTarjeta,
       padding: 18,
       marginTop: 20,
       overflow: "hidden",
     },
     principalArriba: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    principalTitulo: { fontSize: 15, fontWeight: "600", color: c.sobreBanda },
-    principalPorcentaje: { fontSize: 14, fontWeight: "600", fontVariant: numerosMontos, color: c.primario },
-    principalMonto: { fontSize: 40, fontWeight: "300", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 8 },
-    principalDetalle: { fontSize: 13, fontVariant: numerosMontos, color: c.primario, marginTop: 12 },
-    barraFondo: { height: 6, borderRadius: 3, backgroundColor: c.vidrioBorde, marginTop: 14, overflow: "hidden" },
-    barraRelleno: { height: 6, borderRadius: 3, backgroundColor: c.primario },
+    principalTitulo: { fontSize: 15, fontWeight: "600", color: c.texto },
+    principalMonto: { fontSize: 40, fontWeight: "300", fontVariant: numerosMontos, color: c.texto, marginTop: 8 },
+    principalDetalle: { fontSize: 13, fontVariant: numerosMontos, color: c.primarioTexto, marginTop: 12 },
+    barraFondo: { height: 6, borderRadius: 3, backgroundColor: c.separador, marginTop: 14, overflow: "hidden" },
+    barraRelleno: { height: 6, borderRadius: 3, backgroundColor: c.primarioTexto },
 
     cifras: { flexDirection: "row", gap: 10, marginTop: 10 },
+
+    // En la tablet: la tarjeta principal a la izquierda y las dos cifras, una sobre otra, a la derecha
+    resumenTablet: { flexDirection: "row", gap: 12, marginTop: 20 },
+    principalTablet: { flex: 2, marginTop: 0 },
+    cifrasTablet: { flex: 1, flexDirection: "column", marginTop: 0 },
     cifra: {
       flex: 1,
-      backgroundColor: c.vidrio,
+      backgroundColor: c.tarjeta,
       borderWidth: 1,
-      borderColor: c.vidrioBorde,
+      borderColor: c.separador,
       borderRadius: 16,
       paddingVertical: 12,
       paddingHorizontal: 14,
     },
-    cifraTitulo: { fontSize: 12, color: c.sobreBandaTenue },
-    cifraValor: { fontSize: 19, fontWeight: "600", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 4 },
+    cifraTitulo: { fontSize: 12, color: c.textoSecundario },
+    cifraValor: { fontSize: 19, fontWeight: "600", fontVariant: numerosMontos, color: c.texto, marginTop: 4 },
 
-    // ABAJO: en claro es la hoja blanca redondeada; en oscuro sigue el mismo fondo con luz
-    abajo: {
-      flexGrow: 1,
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 28,
-      ...(esOscuro
-        ? null
-        : { backgroundColor: c.hoja, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -20, paddingTop: 24 }),
-    },
+    // ABAJO
+    abajo: { ...columna(ANCHO_LISTA), flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28 },
     alerta: {
       flexDirection: "row",
       alignItems: "center",
@@ -429,9 +428,9 @@ const crearEstilos = (c: Colores, esOscuro: boolean) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      backgroundColor: c.tarjetaInicio,
+      backgroundColor: c.tarjeta,
       borderWidth: 1,
-      borderColor: c.bordeInicio,
+      borderColor: c.separador,
       borderRadius: 16,
       padding: 13,
     },

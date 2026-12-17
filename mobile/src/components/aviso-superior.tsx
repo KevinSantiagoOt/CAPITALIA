@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Animated, Text, StyleSheet } from "react-native";
+import { Animated, Text, View, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
+import { ANCHO_FORM, columna } from "@/theme/ancho";
 
 type Props = {
   texto: string;
@@ -32,20 +33,21 @@ export default function AvisoSuperior({ texto, visible, duracion = 2800 }: Props
     <Animated.View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      style={[styles.aviso, { top: insets.top + 8, transform: [{ translateY: posicion }] }]}
+      style={[styles.margen, { top: insets.top + 8, transform: [{ translateY: posicion }] }]}
     >
-      <Ionicons name="checkmark-circle" size={22} color={colores.exito} />
-      <Text style={styles.texto}>{texto}</Text>
+      <View style={styles.aviso}>
+        <Ionicons name="checkmark-circle" size={22} color={colores.exito} />
+        <Text style={styles.texto}>{texto}</Text>
+      </View>
     </Animated.View>
   );
 }
 
 const crearEstilos = (c: Colores) =>
   StyleSheet.create({
+    margen: { position: "absolute", left: 0, right: 0, paddingHorizontal: 16 },
     aviso: {
-      position: "absolute",
-      left: 16,
-      right: 16,
+      ...columna(ANCHO_FORM),
       flexDirection: "row",
       alignItems: "center",
       gap: 10,

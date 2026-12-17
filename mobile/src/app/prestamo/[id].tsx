@@ -10,12 +10,14 @@ import {
 } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
-import { useBarraClara } from "@/theme/barra-estado";
+import { ANCHO_FORM, ANCHO_LISTA, columna } from "@/theme/ancho";
+import Columnas from "@/components/columnas";
 import { numerosMontos } from "@/theme/fuentes";
+import { useMontos } from "@/theme/montos";
 import { estadoVencimiento, estadoPlazo, diasHasta, aTextoFecha } from "@/utils/fechas";
 import Letras, { Documento } from "@/components/letras";
 import FechaPago from "@/components/fecha-pago";
@@ -52,7 +54,8 @@ type Abono = { id: string; monto: string; fecha: string };
 export default function DetallePrestamoScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilos(colores), [colores]);
-  useBarraClara();
+  // Lo que se ve en pantalla respeta el ojito de Inicio; las confirmaciones usan el monto real (formatearMonto)
+  const { formatearMonto: verMonto } = useMontos();
 
   const { id } = useLocalSearchParams<{ id: string }>();
   const [prestamo, setPrestamo] = useState<PrestamoDetalle | null>(null);
@@ -280,24 +283,24 @@ export default function DetallePrestamoScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ActivityIndicator size="large" color={colores.sobreBanda} style={{ marginTop: 40 }} />
-      </SafeAreaView>
+      <Pantalla>
+        <ActivityIndicator size="large" color={colores.texto} style={{ marginTop: 40 }} />
+      </Pantalla>
     );
   }
 
   if (!prestamo) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.banda}>
+      <Pantalla>
+        <View style={styles.encabezado}>
           <TouchableOpacity style={styles.atras} onPress={() => router.back()} hitSlop={12}>
-            <Ionicons name="arrow-back" size={24} color={colores.sobreBanda} />
+            <Ionicons name="arrow-back" size={24} color={colores.texto} />
           </TouchableOpacity>
         </View>
-        <View style={[styles.hoja, styles.centrado]}>
+        <View style={[styles.contenido, styles.centrado]}>
           <Text style={{ color: colores.texto }}>No se encontró el préstamo</Text>
         </View>
-      </SafeAreaView>
+      </Pantalla>
     );
   }
 
@@ -312,6 +315,9 @@ export default function DetallePrestamoScreen() {
   const totalAbonado = abonos.reduce((suma, a) => suma + Number(a.monto), 0);
   const saldo = Number(prestamo.montoCapital) - totalAbonado;
   const avancePago = Number(prestamo.montoCapital) > 0 ? totalAbonado / Number(prestamo.montoCapital) : 0;
+
+  // En la tablet, el lado derecho son los abonos y las cuotas: si no hay, todo va en una sola columna
+  const sinMovimientos = sinInteres && abonos.length === 0 && prestamo.cuotas.length === 0;
 
   // Borrar un abono registrado por error (si había cerrado el préstamo, el backend lo reabre)
   const eliminarAbono = (abono: Abono) => {
@@ -334,241 +340,244 @@ export default function DetallePrestamoScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Fondo de la hoja en la mitad de abajo: al estirar la lista hacia arriba no asoma la banda negra */}
-      <View style={styles.fondoInferior} />
-
-      {/* Banda oscura: flecha para volver y nombre del deudor */}
-      <View style={styles.banda}>
+    <Pantalla>
+      {/* Flecha para volver y nombre del deudor */}
+      <View style={styles.encabezado}>
         <TouchableOpacity style={styles.atras} onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="arrow-back" size={24} color={colores.sobreBanda} />
+          <Ionicons name="arrow-back" size={24} color={colores.texto} />
         </TouchableOpacity>
         <Text style={styles.titulo} numberOfLines={1}>
           {prestamo.deudor.nombre}
         </Text>
       </View>
 
-      <ScrollView style={styles.hoja} contentContainerStyle={styles.hojaContenido}>
-        {/* Tarjeta oscura: capital en grande y el interés que deja cada mes */}
-        <View style={styles.destacada}>
-          <Text style={styles.destacadaLabel}>Capital prestado</Text>
-          <Text style={styles.destacadaMonto} numberOfLines={1} adjustsFontSizeToFit>
-            {formatearMonto(prestamo.montoCapital)}
-          </Text>
-          <Text style={styles.destacadaInteres}>
-            {sinInteres
-              ? "Préstamo sin interés"
-              : `${formatearMonto(String(interesMensual))} de interés al mes (${prestamo.tasaInteres}%)`}
-          </Text>
-        </View>
-
-        {/* Datos del préstamo */}
-        <View style={styles.datos}>
-          <View style={styles.dato}>
-            <Text style={styles.datoLabel}>Inicio</Text>
-            <Text style={styles.datoValor}>{formatearFecha(prestamo.fechaInicio)}</Text>
-          </View>
-          <View style={styles.dato}>
-            <Text style={styles.datoLabel}>Fin del plazo</Text>
-            <Text style={styles.datoValor}>
-              {prestamo.fechaFinPlazo ? formatearFecha(prestamo.fechaFinPlazo) : "Sin fecha fin"}
-            </Text>
-          </View>
-        </View>
-
-        {/* Plazo vencido o que termina hoy: hay que decidir qué pasó con el capital */}
-        {(plazo === "vencido" || plazo === "hoy") && (
-          <View style={[styles.aviso, styles.avisoPlazo]}>
-            <Text style={styles.avisoPlazoTitulo}>
-              {plazo === "hoy"
-                ? "El plazo termina hoy."
-                : `El plazo terminó el ${formatearFecha(prestamo.fechaFinPlazo!)}.`}
-            </Text>
-            <Text style={styles.avisoPlazoTexto}>
-              ¿Qué pasó con el capital de {formatearMonto(prestamo.montoCapital)}?
-            </Text>
-            <TouchableOpacity style={styles.botonDevolvio} onPress={cerrar}>
-              <Text style={styles.botonDevolvioTexto}>Devolvió el capital</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.botonExtender} onPress={extender}>
-              <Text style={styles.botonExtenderTexto}>Extender el plazo</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Sin interés: cuánto debe todavía, registrar un abono o marcar que pagó todo
-            (el recordatorio de cada 15 días abre esta pantalla) */}
-        {pendienteSinInteres && (
-          <View style={[styles.aviso, styles.avisoSinInteres]}>
-            <Text style={styles.avisoSinInteresTitulo}>
-              Préstamo sin interés desde el {formatearFecha(prestamo.fechaInicio)}
-              {diasPrestado > 0 ? ` (hace ${diasPrestado} día${diasPrestado !== 1 ? "s" : ""})` : ""}
-            </Text>
-            <Text style={styles.saldoLabel}>Saldo pendiente</Text>
-            <Text style={styles.saldoMonto}>{formatearMonto(String(saldo))}</Text>
-            <Text style={styles.saldoDetalle}>
-              de {formatearMonto(prestamo.montoCapital)}
-              {totalAbonado > 0 ? ` · ya abonó ${formatearMonto(String(totalAbonado))}` : ""}
-            </Text>
-            <View style={styles.barraFondo}>
-              <View style={[styles.barraRelleno, { width: `${Math.round(avancePago * 100)}%` }]} />
-            </View>
-            <View style={styles.botonesAbono}>
-              <TouchableOpacity style={[styles.botonDevolvio, { flex: 1 }]} onPress={() => setAbonoAbierto(true)}>
-                <Text style={styles.botonDevolvioTexto}>Registrar abono</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.botonExtender, { flex: 1, marginTop: 0 }]} onPress={cerrar}>
-                <Text style={styles.botonExtenderTexto}>Pagó todo</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Aviso previo: faltan 30 días o menos */}
-        {plazo === "pronto" && (
-          <View style={[styles.aviso, styles.avisoPendiente]}>
-            <Text style={styles.avisoPendienteTexto}>
-              El plazo termina el {formatearFecha(prestamo.fechaFinPlazo!)} (en {diasHasta(prestamo.fechaFinPlazo!)} día
-              {diasHasta(prestamo.fechaFinPlazo!) !== 1 ? "s" : ""}).
-            </Text>
-          </View>
-        )}
-
-        {/* Estado del cierre */}
-        {prestamo.estado !== "activo" && (
-          <View style={[styles.aviso, styles.avisoCerrado]}>
-            <Text style={styles.avisoCerradoTexto}>
-              Préstamo cerrado
-              {prestamo.capitalDevuelto ? ` · capital devuelto el ${formatearFecha(prestamo.capitalDevuelto)}` : ""}
-            </Text>
-          </View>
-        )}
-        {prestamo.estado === "activo" && prestamo.capitalDevuelto && (
-          <View style={[styles.aviso, styles.avisoPendiente]}>
-            <Text style={styles.avisoPendienteTexto}>
-              Capital devuelto el {formatearFecha(prestamo.capitalDevuelto)}. Sigue activo hasta que pague las cuotas
-              pendientes.
-            </Text>
-          </View>
-        )}
-
-        <View style={styles.acciones}>
-          {/* Editar y cerrar solo mientras el préstamo sigue corriendo */}
-          {prestamo.estado === "activo" && !prestamo.capitalDevuelto && (
-            <>
-              <TouchableOpacity
-                style={styles.botonEditar}
-                onPress={() => router.push({ pathname: "/prestamo/editar", params: { id: prestamo.id } })}
-              >
-                <Text style={styles.botonEditarTexto}>Editar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.botonCerrar} onPress={cerrar}>
-                <Text style={styles.botonCerrarTexto}>Cerrar préstamo</Text>
-              </TouchableOpacity>
-            </>
-          )}
-          <TouchableOpacity style={styles.botonEliminar} onPress={eliminar}>
-            <Text style={styles.botonEliminarTexto}>Eliminar</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Letras prestamoId={prestamo.id} documentos={prestamo.documentos} onCambio={cargarPrestamo} />
-
-        {/* Abonos (préstamos sin interés): tocar uno permite eliminarlo si se registró por error */}
-        {sinInteres && abonos.length > 0 && (
+      <ScrollView style={styles.contenido} contentContainerStyle={[styles.contenidoLista, sinMovimientos && columna(ANCHO_FORM)]}>
+        <Columnas separacion={24} una={sinMovimientos}>
           <>
-            <View style={styles.seccionFila}>
-              <Text style={styles.seccionTitulo}>Abonos</Text>
-              <Text style={styles.seccionDetalle}>
-                {abonos.length} abono{abonos.length !== 1 ? "s" : ""} · {formatearMonto(String(totalAbonado))}
+            {/* Tarjeta principal: capital en grande y el interés que deja cada mes */}
+            <View style={styles.destacada}>
+              <Text style={styles.destacadaLabel}>Capital prestado</Text>
+              <Text style={styles.destacadaMonto} numberOfLines={1} adjustsFontSizeToFit>
+                {verMonto(prestamo.montoCapital)}
+              </Text>
+              <Text style={styles.destacadaInteres}>
+                {sinInteres
+                  ? "Préstamo sin interés"
+                  : `${verMonto(String(interesMensual))} de interés al mes (${prestamo.tasaInteres}%)`}
               </Text>
             </View>
-            {abonos.map((abono) => (
-              <TouchableOpacity key={abono.id} style={styles.cuotaRow} onPress={() => eliminarAbono(abono)}>
-                <View style={[styles.cuotaCirculo, { backgroundColor: colores.exitoSuave }]}>
-                  <Ionicons name="cash-outline" size={20} color={colores.exito} />
+
+            {/* Datos del préstamo */}
+            <View style={styles.datos}>
+              <View style={styles.dato}>
+                <Text style={styles.datoLabel}>Inicio</Text>
+                <Text style={styles.datoValor}>{formatearFecha(prestamo.fechaInicio)}</Text>
+              </View>
+              <View style={styles.dato}>
+                <Text style={styles.datoLabel}>Fin del plazo</Text>
+                <Text style={styles.datoValor}>
+                  {prestamo.fechaFinPlazo ? formatearFecha(prestamo.fechaFinPlazo) : "Sin fecha fin"}
+                </Text>
+              </View>
+            </View>
+
+            {/* Plazo vencido o que termina hoy: hay que decidir qué pasó con el capital */}
+            {(plazo === "vencido" || plazo === "hoy") && (
+              <View style={[styles.aviso, styles.avisoPlazo]}>
+                <Text style={styles.avisoPlazoTitulo}>
+                  {plazo === "hoy"
+                    ? "El plazo termina hoy."
+                    : `El plazo terminó el ${formatearFecha(prestamo.fechaFinPlazo!)}.`}
+                </Text>
+                <Text style={styles.avisoPlazoTexto}>
+                  ¿Qué pasó con el capital de {verMonto(prestamo.montoCapital)}?
+                </Text>
+                <TouchableOpacity style={styles.botonDevolvio} onPress={cerrar}>
+                  <Text style={styles.botonDevolvioTexto}>Devolvió el capital</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.botonExtender} onPress={extender}>
+                  <Text style={styles.botonExtenderTexto}>Extender el plazo</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Sin interés: cuánto debe todavía, registrar un abono o marcar que pagó todo
+                (el recordatorio de cada 15 días abre esta pantalla) */}
+            {pendienteSinInteres && (
+              <View style={[styles.aviso, styles.avisoSinInteres]}>
+                <Text style={styles.avisoSinInteresTitulo}>
+                  Préstamo sin interés desde el {formatearFecha(prestamo.fechaInicio)}
+                  {diasPrestado > 0 ? ` (hace ${diasPrestado} día${diasPrestado !== 1 ? "s" : ""})` : ""}
+                </Text>
+                <Text style={styles.saldoLabel}>Saldo pendiente</Text>
+                <Text style={styles.saldoMonto}>{verMonto(String(saldo))}</Text>
+                <Text style={styles.saldoDetalle}>
+                  de {verMonto(prestamo.montoCapital)}
+                  {totalAbonado > 0 ? ` · ya abonó ${verMonto(String(totalAbonado))}` : ""}
+                </Text>
+                <View style={styles.barraFondo}>
+                  <View style={[styles.barraRelleno, { width: `${Math.round(avancePago * 100)}%` }]} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cuotaMonto}>{formatearMonto(abono.monto)}</Text>
-                  <Text style={styles.cuotaFecha}>Abonó el {formatearFecha(abono.fecha)}</Text>
+                <View style={styles.botonesAbono}>
+                  <TouchableOpacity style={[styles.botonDevolvio, { flex: 1 }]} onPress={() => setAbonoAbierto(true)}>
+                    <Text style={styles.botonDevolvioTexto}>Registrar abono</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.botonExtender, { flex: 1, marginTop: 0 }]} onPress={cerrar}>
+                    <Text style={styles.botonExtenderTexto}>Pagó todo</Text>
+                  </TouchableOpacity>
                 </View>
+              </View>
+            )}
+
+            {/* Aviso previo: faltan 30 días o menos */}
+            {plazo === "pronto" && (
+              <View style={[styles.aviso, styles.avisoPendiente]}>
+                <Text style={styles.avisoPendienteTexto}>
+                  El plazo termina el {formatearFecha(prestamo.fechaFinPlazo!)} (en {diasHasta(prestamo.fechaFinPlazo!)} día
+                  {diasHasta(prestamo.fechaFinPlazo!) !== 1 ? "s" : ""}).
+                </Text>
+              </View>
+            )}
+
+            {/* Estado del cierre */}
+            {prestamo.estado !== "activo" && (
+              <View style={[styles.aviso, styles.avisoCerrado]}>
+                <Text style={styles.avisoCerradoTexto}>
+                  Préstamo cerrado
+                  {prestamo.capitalDevuelto ? ` · capital devuelto el ${formatearFecha(prestamo.capitalDevuelto)}` : ""}
+                </Text>
+              </View>
+            )}
+            {prestamo.estado === "activo" && prestamo.capitalDevuelto && (
+              <View style={[styles.aviso, styles.avisoPendiente]}>
+                <Text style={styles.avisoPendienteTexto}>
+                  Capital devuelto el {formatearFecha(prestamo.capitalDevuelto)}. Sigue activo hasta que pague las cuotas
+                  pendientes.
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.acciones}>
+              {/* Editar y cerrar solo mientras el préstamo sigue corriendo */}
+              {prestamo.estado === "activo" && !prestamo.capitalDevuelto && (
+                <>
+                  <TouchableOpacity
+                    style={styles.botonEditar}
+                    onPress={() => router.push({ pathname: "/prestamo/editar", params: { id: prestamo.id } })}
+                  >
+                    <Text style={styles.botonEditarTexto}>Editar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.botonCerrar} onPress={cerrar}>
+                    <Text style={styles.botonCerrarTexto}>Cerrar préstamo</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              <TouchableOpacity style={styles.botonEliminar} onPress={eliminar}>
+                <Text style={styles.botonEliminarTexto}>Eliminar</Text>
               </TouchableOpacity>
-            ))}
+            </View>
+
+            <Letras prestamoId={prestamo.id} documentos={prestamo.documentos} onCambio={cargarPrestamo} />
           </>
-        )}
 
-        {/* Un préstamo sin interés no tiene cuotas (salvo las pagadas de cuando sí cobraba) */}
-        {(!sinInteres || prestamo.cuotas.length > 0) && (
-        <View style={styles.seccionFila}>
-          <Text style={styles.seccionTitulo}>Cuotas</Text>
-          {prestamo.cuotas.length > 0 && (
-            <Text style={styles.seccionDetalle}>
-              {pagadas} de {prestamo.cuotas.length} pagada{prestamo.cuotas.length !== 1 ? "s" : ""}
-            </Text>
-          )}
-        </View>
-
-        )}
-
-        {!sinInteres && prestamo.cuotas.length === 0 && <Text style={styles.vacio}>Sin cuotas registradas</Text>}
-
-        {prestamo.cuotas.map((item) => {
-          const estado = estadoVencimiento(item.fechaVencimiento);
-          const vencida = !item.pagado && estado === "vencida";
-          const venceHoy = !item.pagado && estado === "hoy";
-          const cargando = actualizandoCuota === item.id;
-
-          // Círculo según el estado: pagada verde, vencida roja, vence hoy amarilla, futura gris
-          const circulo = item.pagado
-            ? { icono: "checkmark" as const, color: colores.exito, fondo: colores.exitoSuave }
-            : vencida
-              ? { icono: "alert" as const, color: colores.peligro, fondo: colores.peligroSuave }
-              : venceHoy
-                ? { icono: "time-outline" as const, color: colores.aviso, fondo: colores.avisoSuave }
-                : { icono: "calendar-outline" as const, color: colores.neutro, fondo: colores.neutroSuave };
-
-          return (
-            <View key={item.id} style={styles.cuotaRow}>
-              <View style={[styles.cuotaCirculo, { backgroundColor: circulo.fondo }]}>
-                <Ionicons name={circulo.icono} size={20} color={circulo.color} />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cuotaMonto}>{formatearMonto(item.montoInteres)}</Text>
-                {item.pagado ? (
-                  // Pagada: a qué mes corresponde y cuándo se pagó (puede ser antes, si pagó por adelantado)
-                  <>
-                    <Text style={styles.cuotaFecha}>Vencía el {formatearFecha(item.fechaVencimiento)}</Text>
-                    {item.fechaPago && (
-                      <Text style={[styles.cuotaFecha, styles.textoPagada]}>
-                        Pagada el {formatearFecha(item.fechaPago)}
-                      </Text>
-                    )}
-                  </>
-                ) : (
-                  <Text style={[styles.cuotaFecha, vencida && styles.textoVencido, venceHoy && styles.textoHoy]}>
-                    {venceHoy
-                      ? "Vence hoy"
-                      : `${vencida ? "Venció" : "Vence"} el ${formatearFecha(item.fechaVencimiento)}`}
+          <>
+            {/* Abonos (préstamos sin interés): tocar uno permite eliminarlo si se registró por error */}
+            {sinInteres && abonos.length > 0 && (
+              <>
+                <View style={styles.seccionFila}>
+                  <Text style={styles.seccionTitulo}>Abonos</Text>
+                  <Text style={styles.seccionDetalle}>
+                    {abonos.length} abono{abonos.length !== 1 ? "s" : ""} · {verMonto(String(totalAbonado))}
                   </Text>
-                )}
-              </View>
+                </View>
+                {abonos.map((abono) => (
+                  <TouchableOpacity key={abono.id} style={styles.cuotaRow} onPress={() => eliminarAbono(abono)}>
+                    <View style={[styles.cuotaCirculo, { backgroundColor: colores.exitoSuave }]}>
+                      <Ionicons name="cash-outline" size={20} color={colores.exito} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cuotaMonto}>{verMonto(abono.monto)}</Text>
+                      <Text style={styles.cuotaFecha}>Abonó el {formatearFecha(abono.fecha)}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
 
-              {/* A la derecha: "Marcar" si falta pagarla, "Pagada" si ya se pagó (se toca para desmarcar) */}
-              {cargando ? (
-                <ActivityIndicator size="small" color={colores.primarioTexto} />
-              ) : item.pagado ? (
-                <TouchableOpacity onPress={() => desmarcar(item)} hitSlop={10}>
-                  <Text style={styles.accionPagada}>Pagada</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity onPress={() => marcar(item)} hitSlop={10}>
-                  <Text style={styles.accionMarcar}>Marcar</Text>
-                </TouchableOpacity>
+            {/* Un préstamo sin interés no tiene cuotas (salvo las pagadas de cuando sí cobraba) */}
+            {(!sinInteres || prestamo.cuotas.length > 0) && (
+            <View style={styles.seccionFila}>
+              <Text style={styles.seccionTitulo}>Cuotas</Text>
+              {prestamo.cuotas.length > 0 && (
+                <Text style={styles.seccionDetalle}>
+                  {pagadas} de {prestamo.cuotas.length} pagada{prestamo.cuotas.length !== 1 ? "s" : ""}
+                </Text>
               )}
             </View>
-          );
-        })}
+
+            )}
+
+            {!sinInteres && prestamo.cuotas.length === 0 && <Text style={styles.vacio}>Sin cuotas registradas</Text>}
+
+            {prestamo.cuotas.map((item) => {
+              const estado = estadoVencimiento(item.fechaVencimiento);
+              const vencida = !item.pagado && estado === "vencida";
+              const venceHoy = !item.pagado && estado === "hoy";
+              const cargando = actualizandoCuota === item.id;
+
+              // Círculo según el estado: pagada verde, vencida roja, vence hoy amarilla, futura gris
+              const circulo = item.pagado
+                ? { icono: "checkmark" as const, color: colores.exito, fondo: colores.exitoSuave }
+                : vencida
+                  ? { icono: "alert" as const, color: colores.peligro, fondo: colores.peligroSuave }
+                  : venceHoy
+                    ? { icono: "time-outline" as const, color: colores.aviso, fondo: colores.avisoSuave }
+                    : { icono: "calendar-outline" as const, color: colores.neutro, fondo: colores.neutroSuave };
+
+              return (
+                <View key={item.id} style={styles.cuotaRow}>
+                  <View style={[styles.cuotaCirculo, { backgroundColor: circulo.fondo }]}>
+                    <Ionicons name={circulo.icono} size={20} color={circulo.color} />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cuotaMonto}>{verMonto(item.montoInteres)}</Text>
+                    {item.pagado ? (
+                      // Pagada: a qué mes corresponde y cuándo se pagó (puede ser antes, si pagó por adelantado)
+                      <>
+                        <Text style={styles.cuotaFecha}>Vencía el {formatearFecha(item.fechaVencimiento)}</Text>
+                        {item.fechaPago && (
+                          <Text style={[styles.cuotaFecha, styles.textoPagada]}>
+                            Pagada el {formatearFecha(item.fechaPago)}
+                          </Text>
+                        )}
+                      </>
+                    ) : (
+                      <Text style={[styles.cuotaFecha, vencida && styles.textoVencido, venceHoy && styles.textoHoy]}>
+                        {venceHoy
+                          ? "Vence hoy"
+                          : `${vencida ? "Venció" : "Vence"} el ${formatearFecha(item.fechaVencimiento)}`}
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* A la derecha: "Marcar" si falta pagarla, "Pagada" si ya se pagó (se toca para desmarcar) */}
+                  {cargando ? (
+                    <ActivityIndicator size="small" color={colores.primarioTexto} />
+                  ) : item.pagado ? (
+                    <TouchableOpacity onPress={() => desmarcar(item)} hitSlop={10}>
+                      <Text style={styles.accionPagada}>Pagada</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity onPress={() => marcar(item)} hitSlop={10}>
+                      <Text style={styles.accionMarcar}>Marcar</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+          </>
+        </Columnas>
       </ScrollView>
 
       {/* Hoja para registrar un abono (préstamos sin interés) */}
@@ -596,49 +605,43 @@ export default function DetallePrestamoScreen() {
           if (cuota) cambiarPago(cuota.id, true, fecha);
         }}
       />
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
 const crearEstilos = (c: Colores) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.banda },
   centrado: { justifyContent: "center", alignItems: "center" },
-  fondoInferior: { position: "absolute", left: 0, right: 0, bottom: 0, height: "50%", backgroundColor: c.hoja },
 
-  // BANDA OSCURA
-  banda: {
+  // ENCABEZADO
+  encabezado: {
+    ...columna(ANCHO_LISTA),
     alignItems: "center",
     justifyContent: "center",
     paddingTop: 12,
-    paddingBottom: 34,
+    paddingBottom: 12,
     paddingHorizontal: 56, // espacio para la flecha
-    minHeight: 70,
+    minHeight: 48,
   },
   atras: { position: "absolute", left: 16, top: 10 },
-  titulo: { fontSize: 17, fontWeight: "bold", color: c.sobreBanda },
+  titulo: { fontSize: 17, fontWeight: "bold", color: c.texto },
 
-  // HOJA
-  hoja: {
-    flex: 1,
-    backgroundColor: c.hoja,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    marginTop: -20,
-  },
-  hojaContenido: { padding: 16, paddingBottom: 40 },
+  contenido: { flex: 1 },
+  contenidoLista: { ...columna(ANCHO_LISTA), padding: 16, paddingBottom: 40 },
 
-  // TARJETA OSCURA
+  // TARJETA PRINCIPAL, iluminada como la de Inicio
   destacada: {
-    backgroundColor: c.destacada,
-    borderRadius: 20,
+    backgroundImage: c.luzTarjeta,
+    borderWidth: 1,
+    borderColor: c.bordeLuz,
+    overflow: "hidden",
+    borderRadius: 22,
     paddingVertical: 24,
     paddingHorizontal: 16,
     alignItems: "center",
   },
-  destacadaLabel: { fontSize: 13, color: c.sobreBandaTenue },
-  destacadaMonto: { fontSize: 34, fontWeight: "bold", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 4 },
-  // Verde claro fijo: la tarjeta es oscura en los dos modos
-  destacadaInteres: { fontSize: 13, fontWeight: "600", color: "#4ade80", marginTop: 6 },
+  destacadaLabel: { fontSize: 13, color: c.textoSecundario },
+  destacadaMonto: { fontSize: 40, fontWeight: "300", fontVariant: numerosMontos, color: c.texto, marginTop: 4 },
+  destacadaInteres: { fontSize: 13, fontWeight: "600", color: c.primarioTexto, marginTop: 6 },
 
   // DATOS
   datos: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 16 },
@@ -659,12 +662,12 @@ const crearEstilos = (c: Colores) => StyleSheet.create({
   saldoLabel: { color: c.textoSecundario, fontSize: 13, marginTop: 12 },
   saldoMonto: { color: c.texto, fontSize: 28, fontWeight: "bold", fontVariant: numerosMontos, marginTop: 2 },
   saldoDetalle: { color: c.textoSecundario, fontSize: 13, marginTop: 2 },
-  barraFondo: { height: 8, borderRadius: 4, backgroundColor: c.hoja, marginTop: 12, overflow: "hidden" },
+  barraFondo: { height: 8, borderRadius: 4, backgroundColor: c.separador, marginTop: 12, overflow: "hidden" },
   barraRelleno: { height: 8, borderRadius: 4, backgroundColor: c.exito },
   botonesAbono: { flexDirection: "row", gap: 10, marginTop: 14 },
   avisoPlazoTexto: { color: c.texto, marginTop: 4, marginBottom: 12 },
   botonDevolvio: { backgroundColor: c.exito, padding: 12, borderRadius: 10, alignItems: "center" },
-  botonDevolvioTexto: { color: c.sobreBanda, fontWeight: "bold" }, // blanco sobre el verde
+  botonDevolvioTexto: { color: c.sobreColor, fontWeight: "bold" }, // blanco sobre el verde
   botonExtender: {
     backgroundColor: c.tarjeta,
     borderWidth: 1,

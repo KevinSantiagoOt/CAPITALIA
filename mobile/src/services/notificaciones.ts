@@ -4,11 +4,13 @@ import * as SecureStore from "expo-secure-store";
 import { api } from "@/services/api";
 import { hoyTexto } from "@/utils/fechas";
 import { totalAbonado, saldoPendiente } from "@/utils/abonos";
+import { avisosDeAtraso } from "@/utils/atrasos";
 
 // RECORDATORIOS DE CUOTAS, PLAZOS Y PRÉSTAMOS SIN INTERÉS (notificaciones locales)
 // El celular los programa cada vez que se cargan los préstamos activos (Inicio, o después de
 // marcar una cuota) y suenan a las 8 a. m. aunque la app esté cerrada:
-//  - Cuota: el día anterior, el mismo día y 3 días después si sigue sin pagar
+//  - Cuota: el día anterior y el mismo día
+//  - Cuotas vencidas: cada 3 días el primer mes de atraso y después cada semana (utils/atrasos.ts)
 //  - Plazo con fecha fin: 7 días antes y el mismo día
 //  - Préstamo sin interés: cada 15 días desde que se prestó, preguntando si ya lo devolvieron
 // Cada vez se borran todos y se vuelven a programar, así lo pagado o cerrado deja de avisar.
@@ -22,6 +24,7 @@ const DIAS_SIN_INTERES = 15; // cada cuánto se pregunta por un préstamo sin in
 
 type PrestamoActivo = {
   id: string;
+  deudorId?: string;
   montoCapital: string;
   tasaInteres: string;
   fechaInicio: string;
@@ -32,7 +35,8 @@ type PrestamoActivo = {
   cuotas?: { montoInteres: string; fechaVencimiento: string; pagado: boolean | null }[];
 };
 
-type Recordatorio = { fecha: Date; titulo: string; texto: string; prestamoId: string };
+// Sin prestamoId (varias personas con cuotas vencidas), al tocarlo se abre la lista de vencidas
+type Recordatorio = { fecha: Date; titulo: string; texto: string; prestamoId?: string };
 
 // Mostrar la notificación aunque la app esté abierta
 Notifications.setNotificationHandler({
@@ -102,8 +106,7 @@ const armarRecordatorios = (prestamos: PrestamoActivo[]) => {
       const fecha = c.fechaVencimiento;
       lista.push(
         { fecha: alas8(fecha, -1), titulo: "Cuota para mañana", texto: `Mañana vence la cuota de ${nombre} por ${monto}`, prestamoId: p.id },
-        { fecha: alas8(fecha), titulo: "Cuota para hoy", texto: `Hoy vence la cuota de ${nombre} por ${monto}`, prestamoId: p.id },
-        { fecha: alas8(fecha, 3), titulo: "Cuota vencida", texto: `La cuota de ${nombre} por ${monto} lleva 3 días vencida`, prestamoId: p.id }
+        { fecha: alas8(fecha), titulo: "Cuota para hoy", texto: `Hoy vence la cuota de ${nombre} por ${monto}`, prestamoId: p.id }
       );
     }
 
@@ -137,6 +140,11 @@ const armarRecordatorios = (prestamos: PrestamoActivo[]) => {
     }
   }
 
+  // Insistir por las cuotas vencidas
+  for (const a of avisosDeAtraso(prestamos)) {
+    lista.push({ fecha: alas8(hoy, a.enDias), titulo: a.titulo, texto: a.texto, prestamoId: a.prestamoId });
+  }
+
   // Solo los que aún no han pasado, los más próximos primero
   const ahora = Date.now();
   return lista
@@ -147,7 +155,13 @@ const armarRecordatorios = (prestamos: PrestamoActivo[]) => {
 
 // BORRA Y VUELVE A PROGRAMAR TODOS LOS RECORDATORIOS
 // Si se pasan los préstamos (Inicio ya los tiene) no se hace otra petición
-export const reprogramarRecordatorios = async (prestamos?: PrestamoActivo[]) => {
+// De a una: si dos pantallas la piden a la vez, la segunda espera. Al mismo tiempo, las dos
+// borrarían primero y programarían después, y cada aviso sonaría doble
+let enCurso: Promise<void> = Promise.resolve();
+export const reprogramarRecordatorios = (prestamos?: PrestamoActivo[]) =>
+  (enCurso = enCurso.then(() => reprogramar(prestamos)));
+
+const reprogramar = async (prestamos?: PrestamoActivo[]) => {
   try {
     await cancelarRecordatorios();
     if (!(await notificacionesActivadas())) return;
@@ -159,7 +173,7 @@ export const reprogramarRecordatorios = async (prestamos?: PrestamoActivo[]) => 
     const recordatorios = armarRecordatorios(datos);
     for (const r of recordatorios) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: r.titulo, body: r.texto, data: { prestamoId: r.prestamoId } },
+        content: { title: r.titulo, body: r.texto, data: r.prestamoId ? { prestamoId: r.prestamoId } : { vencidas: true } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fecha, channelId: CANAL },
       });
     }

@@ -75,7 +75,7 @@ export default function RecuperarScreen() {
 
   if (paso === 1) {
     return (
-      <PantallaAcceso titulo="Recuperar contraseña" subtitulo="Te enviaremos un código a tu correo para crear una contraseña nueva" volver>
+      <PantallaAcceso titulo="Recuperar contraseña" subtitulo="Te enviaremos un código a tu correo para crear una contraseña nueva" volver cargando={cargando}>
         <Campo
           etiqueta="Correo"
           placeholder="tucorreo@ejemplo.com"
@@ -95,7 +95,7 @@ export default function RecuperarScreen() {
   }
 
   return (
-    <PantallaAcceso titulo="Contraseña nueva" subtitulo={`Escribe el código que enviamos a ${correo} y tu contraseña nueva`} volver>
+    <PantallaAcceso titulo="Contraseña nueva" subtitulo={`Escribe el código que enviamos a ${correo} y tu contraseña nueva`} volver cargando={cargando}>
       <MensajeInfo texto={info} />
       <Campo
         etiqueta="Código"

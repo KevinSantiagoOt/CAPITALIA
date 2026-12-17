@@ -11,19 +11,17 @@ import {
   Platform,
 } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Pantalla from "@/components/pantalla";
 import * as SecureStore from "expo-secure-store";
 import { api } from "@/services/api";
 import { useTema } from "@/theme/tema";
 import { crearEstilosFormulario } from "@/theme/formulario";
-import { useBarraClara } from "@/theme/barra-estado";
 
 type Perfil = { id: string; nombre: string; email: string };
 
 export default function PerfilScreen() {
   const { colores } = useTema();
   const styles = useMemo(() => crearEstilosFormulario(colores), [colores]);
-  useBarraClara();
 
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
@@ -63,7 +61,7 @@ export default function PerfilScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Pantalla>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} disabled={guardando}>
           <Text style={styles.cancelar}>Cancelar</Text>
@@ -76,7 +74,7 @@ export default function PerfilScreen() {
         <ActivityIndicator size="large" style={{ marginTop: 40 }} />
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView style={styles.hoja} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.contenido} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
             <Text style={styles.label}>Nombre</Text>
             <TextInput
               style={styles.input}
@@ -99,7 +97,7 @@ export default function PerfilScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
-    </SafeAreaView>
+    </Pantalla>
   );
 }
 
