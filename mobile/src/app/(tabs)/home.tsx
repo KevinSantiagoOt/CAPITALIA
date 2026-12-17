@@ -12,37 +12,26 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/services/api";
-import { estadoPlazo } from "@/utils/fechas";
+import { estadoPlazo, estadoVencimiento } from "@/utils/fechas";
+import { iniciales } from "@/utils/texto";
 import { useTema } from "@/theme/tema";
 import { Colores } from "@/theme/colores";
 import { useBarraClara } from "@/theme/barra-estado";
 import { numerosMontos } from "@/theme/fuentes";
+import { luzFondo, luzTarjeta } from "@/theme/luz";
 import { saldoPendiente } from "@/utils/abonos";
 import { Bloque } from "@/components/esqueleto";
+import NumeroAnimado from "@/components/numero-animado";
+import Tocable from "@/components/tocable";
+import Vacio from "@/components/vacio";
 import { reprogramarRecordatorios, pedirPermiso, notificacionesActivadas } from "@/services/notificaciones";
 
-type CuotaVencida = {
+type Cuota = {
   id: string;
   montoInteres: string;
   fechaVencimiento: string;
   prestamoId: string;
-  prestamo?: {
-    deudor?: {
-      nombre: string;
-    };
-  };
-};
-
-type CuotaProxima = {
-  id: string;
-  montoInteres: string;
-  fechaVencimiento: string;
-  prestamoId: string;
-  prestamo?: {
-    deudor?: {
-      nombre: string;
-    };
-  };
+  prestamo?: { deudor?: { nombre: string } };
 };
 
 type PrestamoActivo = {
@@ -57,18 +46,24 @@ type PrestamoActivo = {
   abonos?: { monto: string }[]; // préstamos sin interés
 };
 
+const PROXIMAS_VISIBLES = 4; // las demás están en "Ver todas"
+
+// INICIO: fondo casi negro con una luz verde (theme/luz.ts) y un solo protagonista, los intereses del mes.
+//  - Modo oscuro: la luz y las tarjetas translúcidas ocupan toda la pantalla
+//  - Modo claro: la luz va solo en la parte de arriba; abajo, la hoja blanca de las demás pantallas
 export default function HomeScreen() {
-  const { colores } = useTema();
+  const { colores, esOscuro } = useTema();
   useBarraClara();
-  const styles = useMemo(() => crearEstilos(colores), [colores]);
+  const styles = useMemo(() => crearEstilos(colores, esOscuro), [colores, esOscuro]);
 
   const [userName, setUserName] = useState("");
-  const [vencidas, setVencidas] = useState<CuotaVencida[]>([]);
-  const [proximas, setProximas] = useState<CuotaProxima[]>([]);
+  const [vencidas, setVencidas] = useState<Cuota[]>([]);
+  const [proximas, setProximas] = useState<Cuota[]>([]);
   const [activos, setActivos] = useState<PrestamoActivo[]>([]);
   const [cobradoMes, setCobradoMes] = useState(0);
   const [esperadoMes, setEsperadoMes] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [cargado, setCargado] = useState(false); // ya llegaron los datos al menos una vez
   const [refreshing, setRefreshing] = useState(false);
 
   // Buenos días hasta las 12, buenas tardes hasta las 7 p. m., buenas noches después
@@ -94,8 +89,8 @@ export default function HomeScreen() {
       if (name) setUserName(name);
 
       const [dataVencidas, dataProximas, dataActivos, dataCobrado] = await Promise.all([
-        api<CuotaVencida[]>(`/api/cuotas/prestamo/${userId}/vencidas`),
-        api<CuotaProxima[]>(`/api/cuotas/prestamo/${userId}/vencenpronto`),
+        api<Cuota[]>(`/api/cuotas/prestamo/${userId}/vencidas`),
+        api<Cuota[]>(`/api/cuotas/prestamo/${userId}/vencenpronto`),
         api<PrestamoActivo[]>(`/api/prestamosactivos/usuario/${userId}`),
         api<{ total: string; esperado: string }>(`/api/cuotas/prestamo/${userId}/cobradasmes`),
       ]);
@@ -105,6 +100,7 @@ export default function HomeScreen() {
       setActivos(dataActivos);
       setCobradoMes(Number(dataCobrado.total));
       setEsperadoMes(Number(dataCobrado.esperado));
+      setCargado(true);
 
       // Recordatorios de cuotas y plazos: la primera vez pide el permiso; luego los reprograma
       // con los préstamos que ya se cargaron (sin otra petición). No se espera: el aviso del
@@ -157,203 +153,298 @@ export default function HomeScreen() {
 
   const plural = (n: number, palabra: string) => `${n} ${palabra}${n !== 1 ? "s" : ""}`;
   const mes = obtenerMesActual().toLowerCase();
+  const progreso = esperadoMes > 0 ? Math.min(1, cobradoMes / esperadoMes) : 0;
+  const falta = Math.max(0, esperadoMes - cobradoMes);
+  const primerNombre = userName.trim().split(/\s+/)[0] ?? "";
+  // "Jueves, 17 de diciembre"
+  const hoy = new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+  const fechaHoy = hoy.charAt(0).toUpperCase() + hoy.slice(1);
 
-  // Tarjeta de la cuadrícula: ícono en círculo de color, título, monto y detalle.
-  // Con "progreso" (0 a 1) lleva además una barra, del color del ícono.
-  // Con "onPress" se puede tocar (lleva una flecha arriba a la derecha)
-  const tarjeta = (
-    icono: keyof typeof Ionicons.glyphMap,
-    color: string,
-    fondoIcono: string,
-    titulo: string,
-    valor: string,
-    detalle: string,
-    progreso?: number,
-    onPress?: () => void
-  ) => (
-    <TouchableOpacity style={styles.tarjeta} onPress={onPress} disabled={!onPress}>
-      <View style={styles.tarjetaArriba}>
-        <View style={[styles.tarjetaIcono, { backgroundColor: fondoIcono }]}>
-          <Ionicons name={icono} size={20} color={color} />
-        </View>
-        {onPress && <Ionicons name="chevron-forward" size={18} color={colores.iconoTenue} />}
-      </View>
-      <Text style={styles.tarjetaTitulo}>{titulo}</Text>
-      <Text style={styles.tarjetaValor} numberOfLines={1} adjustsFontSizeToFit>
-        {valor}
+  const verCuotas = (tipo: "vencidas" | "por-cobrar") => router.push({ pathname: "/cuotas/[tipo]", params: { tipo } });
+
+  const encabezado = (
+    <>
+      <Text style={styles.fecha}>{fechaHoy}</Text>
+      <Text style={styles.saludo} numberOfLines={1} adjustsFontSizeToFit>
+        {saludoSegunHora()}{primerNombre ? `, ${primerNombre}` : ""}
       </Text>
-      <Text style={styles.tarjetaDetalle} numberOfLines={1} adjustsFontSizeToFit>
-        {detalle}
-      </Text>
-      {progreso !== undefined && (
-        <View style={styles.barraFondo}>
-          <View style={[styles.barraRelleno, { width: `${Math.round(progreso * 100)}%`, backgroundColor: color }]} />
-        </View>
-      )}
-    </TouchableOpacity>
+    </>
   );
 
   // Mientras carga: la misma forma de la pantalla con bloques que "respiran" (esqueleto)
   if (loading) {
-    const tarjetaVacia = (
-      <View style={styles.tarjeta}>
-        <Bloque style={{ width: 38, height: 38, borderRadius: 19 }} />
-        <Bloque style={{ height: 12, width: "70%", marginTop: 14 }} />
-        <Bloque style={{ height: 20, width: "85%", marginTop: 8 }} />
-        <Bloque style={{ height: 10, width: "50%", marginTop: 8 }} />
-      </View>
-    );
     return (
-      <SafeAreaView style={styles.container} edges={["top"]} accessibilityLabel="Cargando">
-        <View style={styles.banda}>
-          <Text style={styles.marca}>Capitalia</Text>
-          <Bloque sobreOscuro style={{ height: 14, width: 160, marginTop: 10 }} />
-          <Bloque sobreOscuro style={{ height: 12, width: 110, marginTop: 28 }} />
-          <Bloque sobreOscuro style={{ height: 36, width: 220, marginTop: 10, borderRadius: 10 }} />
-        </View>
-        <View style={[styles.hoja, { flex: 1 }]}>
-          <Text style={styles.hojaTitulo}>Así van tus préstamos</Text>
-          <View style={styles.cuadricula}>
-            <View style={styles.fila}>{tarjetaVacia}{tarjetaVacia}</View>
-            <View style={styles.fila}>{tarjetaVacia}{tarjetaVacia}</View>
+      <View style={styles.container} accessibilityLabel="Cargando">
+        <View style={styles.luz} />
+        <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+          <View style={styles.arriba}>
+            {encabezado}
+            <View style={[styles.principal, luzTarjeta]}>
+              <Bloque sobreOscuro style={{ height: 14, width: 150 }} />
+              <Bloque sobreOscuro style={{ height: 38, width: 210, marginTop: 14, borderRadius: 10 }} />
+              <Bloque sobreOscuro style={{ height: 6, marginTop: 20 }} />
+              <Bloque sobreOscuro style={{ height: 12, width: 130, marginTop: 14 }} />
+            </View>
+            <View style={styles.cifras}>
+              <Bloque sobreOscuro style={{ flex: 1, height: 70, borderRadius: 16 }} />
+              <Bloque sobreOscuro style={{ flex: 1, height: 70, borderRadius: 16 }} />
+            </View>
           </View>
-        </View>
-      </SafeAreaView>
+          <View style={[styles.abajo, { gap: 10, paddingTop: 28 }]}>
+            {[0, 1, 2].map((i) => <Bloque key={i} style={{ height: 66, borderRadius: 16 }} />)}
+          </View>
+        </SafeAreaView>
+      </View>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Fondo de la hoja en la mitad de abajo: al estirar la lista hacia arriba no asoma la banda negra */}
-      <View style={styles.fondoInferior} />
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colores.sobreBanda} />
-        }
-      >
-        {/* Banda oscura: nombre de la app, saludo y la plata que está afuera */}
-        <View style={styles.banda}>
-          <Text style={styles.marca}>Capitalia</Text>
-          <Text style={styles.saludo}>{saludoSegunHora()}, {userName}</Text>
-          <Text style={styles.capitalLabel}>Capital prestado</Text>
-          <Text style={styles.capitalMonto} numberOfLines={1} adjustsFontSizeToFit>
-            {formatearMonto(capitalPrestado)}
+  // Fila de una cuota o de un plazo: círculo, nombre, detalle y monto
+  const fila = (f: {
+    id: string;
+    nombre: string;
+    detalle: string;
+    monto: string;
+    color?: string; // ámbar o rojo, si es urgente
+    onPress: () => void;
+  }) => (
+    <Tocable key={f.id} style={styles.fila} onPress={f.onPress}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarTexto}>{iniciales(f.nombre)}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.filaNombre} numberOfLines={1}>{f.nombre}</Text>
+        <Text style={[styles.filaDetalle, f.color ? { color: f.color, fontWeight: "600" } : null]}>{f.detalle}</Text>
+      </View>
+      <Text style={styles.filaMonto}>{formatearMonto(f.monto)}</Text>
+    </Tocable>
+  );
+
+  const contenido = !cargado ? (
+    // Sin internet no se puede decir "no tienes préstamos": se explica y se ofrece reintentar
+    <Vacio
+      icono="cloud-offline-outline"
+      titulo="No pudimos cargar tus préstamos"
+      texto="Revisa tu conexión e intenta de nuevo. Tus datos están guardados."
+      accion={{ texto: "Reintentar", onPress: () => { setLoading(true); cargarDatos(); } }}
+    />
+  ) : activos.length === 0 ? (
+    <Vacio
+      icono="wallet-outline"
+      titulo="No tienes préstamos activos"
+      texto="Cuando registres uno, aquí verás lo que ya cobraste y lo que viene."
+      accion={{ texto: "Nuevo préstamo", onPress: () => router.push("/prestamo/nuevo") }}
+    />
+  ) : (
+    <>
+      {/* Lo urgente primero: cuotas que ya pasaron su fecha */}
+      {vencidas.length > 0 && (
+        <Tocable style={styles.alerta} onPress={() => verCuotas("vencidas")}>
+          <Ionicons name="alert-circle" size={24} color={colores.peligro} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.filaNombre}>{plural(vencidas.length, "cuota")} {vencidas.length === 1 ? "vencida" : "vencidas"}</Text>
+            <Text style={styles.filaDetalle}>Toca para ver quién debe</Text>
+          </View>
+          <Text style={[styles.filaMonto, { color: colores.peligro }]}>{formatearMonto(totalVencidas)}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colores.peligro} />
+        </Tocable>
+      )}
+
+      {/* Plazos vencidos: el deudor debía devolver el capital y no se ha registrado.
+          No se generan más cuotas hasta extender el plazo o cerrar el préstamo */}
+      {plazosVencidos.length > 0 && (
+        <>
+          <Text style={styles.seccionTitulo}>Plazos vencidos</Text>
+          <View style={styles.lista}>
+            {plazosVencidos.map((p) =>
+              fila({
+                id: p.id,
+                nombre: p.deudor?.nombre ?? "Deudor",
+                detalle: estadoPlazo(p) === "hoy" ? "El plazo termina hoy" : `El plazo terminó el ${formatearFecha(p.fechaFinPlazo!)}`,
+                monto: p.montoCapital,
+                color: colores.peligro,
+                onPress: () => router.push(`/prestamo/${p.id}`),
+              })
+            )}
+          </View>
+        </>
+      )}
+
+      <View style={styles.seccion}>
+        <Text style={styles.seccionTitulo}>Próximas cuotas</Text>
+        {proximas.length > 0 && (
+          <TouchableOpacity onPress={() => verCuotas("por-cobrar")} hitSlop={12}>
+            <Text style={styles.verTodas}>Ver todas</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      {proximas.length === 0 ? (
+        <Text style={styles.sinCuotas}>No quedan cuotas por cobrar en {mes}.</Text>
+      ) : (
+        <>
+          <Text style={styles.seccionDetalle}>
+            {formatearMonto(totalProximas)} en {plural(proximas.length, "cuota")} de {mes}
           </Text>
-        </View>
+          <View style={styles.lista}>
+            {proximas.slice(0, PROXIMAS_VISIBLES).map((c) => {
+              const esHoy = estadoVencimiento(c.fechaVencimiento) === "hoy";
+              return fila({
+                id: c.id,
+                nombre: c.prestamo?.deudor?.nombre ?? "Deudor",
+                detalle: esHoy ? "Vence hoy" : `Vence el ${formatearFecha(c.fechaVencimiento)}`,
+                monto: c.montoInteres,
+                color: esHoy ? colores.aviso : undefined,
+                onPress: () => router.push(`/prestamo/${c.prestamoId}`),
+              });
+            })}
+          </View>
+        </>
+      )}
+    </>
+  );
 
-        {/* Hoja redondeada que sube sobre la banda */}
-        <View style={styles.hoja}>
-          <Text style={styles.hojaTitulo}>Así van tus préstamos</Text>
+  return (
+    <View style={styles.container}>
+      {/* La luz queda fija detrás: el contenido se desliza por encima */}
+      <View style={styles.luz} />
+      {/* Modo claro: blanco en la mitad de abajo, para que al estirar la lista no asome el fondo oscuro */}
+      {!esOscuro && <View style={styles.fondoInferior} />}
+      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colores.sobreBanda} />}
+        >
+          <View style={styles.arriba}>
+            {encabezado}
 
-          <View style={styles.cuadricula}>
-            <View style={styles.fila}>
-              {/* Intereses del mes: de las cuotas que vencen este mes, cuánto ya se cobró */}
-              {tarjeta("cash-outline", colores.exito, colores.exitoSuave, `Intereses de ${mes}`,
-                formatearMonto(cobradoMes), `de ${formatearMonto(esperadoMes)}`,
-                esperadoMes > 0 ? Math.min(1, cobradoMes / esperadoMes) : 0)}
-              {tarjeta("wallet-outline", colores.primarioTexto, colores.primarioSuave, "Préstamos activos",
-                String(activos.length),
-                plazosVencidos.length > 0 ? `${plazosVencidos.length} con plazo vencido` : "Sin plazos vencidos")}
+            {/* PROTAGONISTA: de las cuotas que vencen este mes, cuánto ya se cobró */}
+            <View style={[styles.principal, luzTarjeta]}>
+              <View style={styles.principalArriba}>
+                <Text style={styles.principalTitulo}>Intereses de {mes}</Text>
+                {esperadoMes > 0 && <Text style={styles.principalPorcentaje}>{Math.round(progreso * 100)} %</Text>}
+              </View>
+              <NumeroAnimado
+                valor={cobradoMes}
+                formato={formatearMonto}
+                style={styles.principalMonto}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              />
+              <View style={styles.barraFondo}>
+                <View style={[styles.barraRelleno, { width: `${progreso * 100}%` }]} />
+              </View>
+              <Text style={styles.principalDetalle}>
+                {esperadoMes === 0
+                  ? "Este mes no vencen cuotas"
+                  : falta === 0
+                    ? "Ya cobraste todo lo de este mes"
+                    : `Faltan ${formatearMonto(falta)} de ${formatearMonto(esperadoMes)}`}
+              </Text>
             </View>
-            <View style={styles.fila}>
-              {/* Al tocarlas se abre la lista de esas cuotas */}
-              {tarjeta("alert-circle-outline", colores.peligro, colores.peligroSuave, "Vencidas",
-                formatearMonto(totalVencidas), plural(vencidas.length, "cuota"), undefined,
-                () => router.push({ pathname: "/cuotas/[tipo]", params: { tipo: "vencidas" } }))}
-              {tarjeta("time-outline", colores.aviso, colores.avisoSuave, "Por cobrar",
-                formatearMonto(totalProximas), `${plural(proximas.length, "cuota")} en ${mes}`, undefined,
-                () => router.push({ pathname: "/cuotas/[tipo]", params: { tipo: "por-cobrar" } }))}
+
+            <View style={styles.cifras}>
+              <View style={styles.cifra}>
+                <Text style={styles.cifraTitulo}>Capital prestado</Text>
+                <Text style={styles.cifraValor} numberOfLines={1} adjustsFontSizeToFit>{formatearMonto(capitalPrestado)}</Text>
+              </View>
+              <View style={styles.cifra}>
+                <Text style={styles.cifraTitulo}>Préstamos activos</Text>
+                <Text style={styles.cifraValor}>{activos.length}</Text>
+              </View>
             </View>
           </View>
 
-        {/* Plazos vencidos: el deudor debía devolver el capital y no se ha registrado.
-            No se generan más cuotas hasta extender el plazo o cerrar el préstamo */}
-        {plazosVencidos.length > 0 && (
-          <>
-            <Text style={styles.seccionTitulo}>Plazos vencidos</Text>
-            {plazosVencidos.map((prestamo) => (
-              <TouchableOpacity
-                key={prestamo.id}
-                style={[styles.cuotaCard, styles.bordeRojo]}
-                onPress={() => router.push(`/prestamo/${prestamo.id}`)}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cuotaNombre}>{prestamo.deudor?.nombre ?? "Deudor"}</Text>
-                  <Text style={[styles.cuotaFecha, { color: colores.peligro, fontWeight: "600" }]}>
-                    {estadoPlazo(prestamo) === "hoy"
-                      ? "El plazo termina hoy"
-                      : `El plazo terminó el ${formatearFecha(prestamo.fechaFinPlazo!)}`}
-                  </Text>
-                </View>
-                <Text style={styles.cuotaMonto}>{formatearMonto(prestamo.montoCapital)}</Text>
-              </TouchableOpacity>
-            ))}
-          </>
-        )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          <View style={styles.abajo}>{contenido}</View>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
-const crearEstilos = (c: Colores) =>
+const crearEstilos = (c: Colores, esOscuro: boolean) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.banda },
-    fondoInferior: { position: "absolute", left: 0, right: 0, bottom: 0, height: "50%", backgroundColor: c.hoja },
+    container: { flex: 1, backgroundColor: c.noche },
+    luz: { position: "absolute", top: 0, left: 0, right: 0, height: 520, pointerEvents: "none", ...luzFondo },
+    fondoInferior: { position: "absolute", left: 0, right: 0, bottom: 0, height: "40%", backgroundColor: c.hoja },
 
-    // BANDA OSCURA
-    banda: { backgroundColor: c.banda, alignItems: "center", paddingTop: 12, paddingBottom: 44, paddingHorizontal: 16 },
-    marca: { fontSize: 16, fontWeight: "800", letterSpacing: 3, color: c.sobreBanda, textTransform: "uppercase" },
-    saludo: { fontSize: 15, color: c.sobreBandaTenue, marginTop: 6 },
-    capitalLabel: { fontSize: 13, color: c.sobreBandaTenue, marginTop: 26 },
-    capitalMonto: { fontSize: 40, fontWeight: "bold", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 4 },
+    // ARRIBA (siempre sobre oscuro)
+    arriba: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: esOscuro ? 8 : 44 },
+    fecha: { fontSize: 14, color: c.sobreBandaTenue },
+    saludo: { fontSize: 28, fontWeight: "700", color: c.sobreBanda, marginTop: 4 },
 
-    // HOJA
-    hoja: {
-      flexGrow: 1,
-      backgroundColor: c.hoja,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      marginTop: -20,
-      paddingHorizontal: 16,
-      paddingBottom: 24,
-    },
-    hojaTitulo: { fontSize: 20, fontWeight: "bold", color: c.texto, marginTop: 24, marginBottom: 14 },
-
-    // CUADRICULA 2x2
-    cuadricula: { gap: 12, marginBottom: 20 },
-    fila: { flexDirection: "row", gap: 12 },
-    tarjeta: {
-      flex: 1,
-      backgroundColor: c.tarjeta,
-      borderRadius: 16,
+    principal: {
+      borderRadius: 22,
       borderWidth: 1,
-      borderColor: c.separador,
-      padding: 14,
+      borderColor: c.vidrioFuerte,
+      padding: 18,
+      marginTop: 20,
+      overflow: "hidden",
     },
-    tarjetaArriba: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-    tarjetaIcono: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-    tarjetaTitulo: { fontSize: 13, color: c.textoSecundario, marginTop: 12 },
-    tarjetaValor: { fontSize: 19, fontWeight: "bold", fontVariant: numerosMontos, color: c.texto, marginTop: 4 },
-    tarjetaDetalle: { fontSize: 12, color: c.textoTenue, marginTop: 4 },
-    barraFondo: { height: 6, borderRadius: 3, backgroundColor: c.neutroSuave, marginTop: 8, overflow: "hidden" },
-    barraRelleno: { height: 6, borderRadius: 3 },
+    principalArriba: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    principalTitulo: { fontSize: 15, fontWeight: "600", color: c.sobreBanda },
+    principalPorcentaje: { fontSize: 14, fontWeight: "600", fontVariant: numerosMontos, color: c.primario },
+    principalMonto: { fontSize: 40, fontWeight: "300", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 8 },
+    principalDetalle: { fontSize: 13, fontVariant: numerosMontos, color: c.primario, marginTop: 12 },
+    barraFondo: { height: 6, borderRadius: 3, backgroundColor: c.vidrioBorde, marginTop: 14, overflow: "hidden" },
+    barraRelleno: { height: 6, borderRadius: 3, backgroundColor: c.primario },
 
-    seccionTitulo: { fontSize: 16, fontWeight: "bold", marginTop: 8, marginBottom: 8, color: c.texto },
-    cuotaCard: {
+    cifras: { flexDirection: "row", gap: 10, marginTop: 10 },
+    cifra: {
+      flex: 1,
+      backgroundColor: c.vidrio,
+      borderWidth: 1,
+      borderColor: c.vidrioBorde,
+      borderRadius: 16,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+    },
+    cifraTitulo: { fontSize: 12, color: c.sobreBandaTenue },
+    cifraValor: { fontSize: 19, fontWeight: "600", fontVariant: numerosMontos, color: c.sobreBanda, marginTop: 4 },
+
+    // ABAJO: en claro es la hoja blanca redondeada; en oscuro sigue el mismo fondo con luz
+    abajo: {
+      flexGrow: 1,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 28,
+      ...(esOscuro
+        ? null
+        : { backgroundColor: c.hoja, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -20, paddingTop: 24 }),
+    },
+    alerta: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: c.tarjeta,
+      gap: 12,
+      backgroundColor: c.peligroSuave,
+      borderRadius: 16,
       padding: 14,
-      borderRadius: 12,
-      marginBottom: 8,
-      borderWidth: 1,
-      borderColor: c.separador,
-      borderLeftWidth: 4,
+      marginBottom: 20,
     },
-    bordeRojo: { borderLeftColor: c.peligro },
-    cuotaNombre: { fontWeight: "600", fontSize: 15, color: c.texto },
-    cuotaFecha: { fontSize: 13, color: c.textoSecundario, marginTop: 2 },
-    cuotaMonto: { fontWeight: "bold", fontSize: 15, fontVariant: numerosMontos, color: c.primarioTexto },
+    seccion: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+    seccionTitulo: { fontSize: 17, fontWeight: "700", color: c.texto },
+    seccionDetalle: { fontSize: 13, fontVariant: numerosMontos, color: c.textoSecundario, marginTop: 2 },
+    verTodas: { fontSize: 14, fontWeight: "600", color: c.primarioTexto },
+    sinCuotas: { fontSize: 14, color: c.textoSecundario, marginTop: 8 },
+    lista: { gap: 10, marginTop: 12, marginBottom: 22 },
+    fila: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: c.tarjetaInicio,
+      borderWidth: 1,
+      borderColor: c.bordeInicio,
+      borderRadius: 16,
+      padding: 13,
+    },
+    avatar: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: c.primarioSuave,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarTexto: { fontSize: 14, fontWeight: "700", color: c.primarioTexto },
+    filaNombre: { fontSize: 15, fontWeight: "600", color: c.texto },
+    filaDetalle: { fontSize: 13, color: c.textoSecundario, marginTop: 2 },
+    filaMonto: { fontSize: 15, fontWeight: "700", fontVariant: numerosMontos, color: c.texto },
   });

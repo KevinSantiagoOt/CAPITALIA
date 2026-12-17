@@ -36,6 +36,14 @@ export const claro = {
   sobreBandaTenue: "#9ca3af",
   hoja: "#ffffff", // hoja redondeada que sube sobre la banda
   destacada: "#111111", // tarjeta oscura con el monto grande (detalle del préstamo)
+
+  // INICIO, con la luz verde (theme/luz.ts)
+  noche: "#0a0f0d", // casi negro con un toque de verde
+  vidrio: "rgba(255, 255, 255, 0.06)", // tarjetas translúcidas sobre la noche
+  vidrioBorde: "rgba(255, 255, 255, 0.12)",
+  vidrioFuerte: "rgba(193, 239, 216, 0.38)", // borde de la tarjeta principal
+  tarjetaInicio: "#ffffff", // tarjetas de la parte de abajo
+  bordeInicio: "#eeeeee",
 };
 
 export type Colores = typeof claro;
@@ -75,4 +83,12 @@ export const oscuro: Colores = {
   sobreBandaTenue: "#9ca3af",
   hoja: "#121214",
   destacada: "#232327",
+
+  // INICIO, con la luz verde (theme/luz.ts)
+  noche: "#0a0f0d", // casi negro con un toque de verde
+  vidrio: "rgba(255, 255, 255, 0.06)", // tarjetas translúcidas sobre la noche
+  vidrioBorde: "rgba(255, 255, 255, 0.12)",
+  vidrioFuerte: "rgba(193, 239, 216, 0.38)", // borde de la tarjeta principal
+  tarjetaInicio: "rgba(255, 255, 255, 0.06)", // tarjetas de la parte de abajo
+  bordeInicio: "rgba(255, 255, 255, 0.12)",
 };
